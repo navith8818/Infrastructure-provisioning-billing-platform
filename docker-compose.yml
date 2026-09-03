@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: salad_postgres_dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: salad_admin
+      POSTGRES_PASSWORD: salad_secret_password
+      POSTGRES_DB: serversalad_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_dev_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_dev_data:
