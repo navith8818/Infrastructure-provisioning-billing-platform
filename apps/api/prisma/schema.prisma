@@ -1,0 +1,82 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  CUSTOMER
+}
+
+enum ServiceStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  TERMINATED
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PAID
+  CANCELLED
+  REFUNDED
+}
+
+model User {
+  id        String           @id @default(uuid())
+  email     String           @unique
+  password  String
+  firstName String
+  lastName  String
+  role      Role             @default(CUSTOMER)
+  services  HostingService[]
+  invoices  Invoice[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+}
+
+model HostingPlan {
+  id          String           @id @default(uuid())
+  name        String
+  whmPackage  String           // Matches the exact WHM package name
+  monthlyPrice Decimal         @db.Decimal(10, 2)
+  diskLimitMb Int
+  bwLimitMb   Int
+  services    HostingService[]
+  createdAt   DateTime         @default(now())
+}
+
+model HostingService {
+  id            String        @id @default(uuid())
+  userId        String
+  planId        String
+  domain        String
+  cpanelUsername String       @unique
+  status        ServiceStatus @default(PENDING)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan          HostingPlan   @relation(fields: [planId], references: [id])
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model Invoice {
+  id        String        @id @default(uuid())
+  userId    String
+  amount    Decimal       @db.Decimal(10, 2)
+  status    InvoiceStatus @default(UNPAID)
+  dueDate   DateTime
+  paidAt    DateTime?
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
