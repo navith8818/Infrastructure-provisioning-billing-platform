@@ -3,7 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "exports": {
-    "./*": "./src/*.tsx"
+    "./*": "./src/*.tsx",
+    "./auth": "./src/auth/index.ts",
+    "./auth/*": "./src/auth/*.tsx"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",
