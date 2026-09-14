@@ -1,5 +1,6 @@
 import { AuthError, AuthResponse, AuthUser, LoginCredentials, RegisterData } from "./auth.types";
 
+
 declare const process: { env?: Record<string, string | undefined> } | undefined;
 
 /**

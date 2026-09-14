@@ -39,6 +39,7 @@ model User {
   firstName String
   lastName  String
   role      Role             @default(CUSTOMER)
+  refreshToken String?          // Hashed refresh token (null = logged out)
   services  HostingService[]
   invoices  Invoice[]
   createdAt DateTime         @default(now())
