@@ -1,16 +1,160 @@
-services:
+﻿services:
   postgres:
     image: postgres:16-alpine
-    container_name: salad_postgres_dev
+    container_name: salad_postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-salad_admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-salad_secret_password}
       POSTGRES_DB: ${POSTGRES_DB:-serversalad_db}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - postgres_dev_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-salad_admin} -d ${POSTGRES_DB:-serversalad_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - salad_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: salad_redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - salad_network
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: dev
+    container_name: salad_api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-salad_admin}:${POSTGRES_PASSWORD:-salad_secret_password}@postgres:5432/${POSTGRES_DB:-serversalad_db}?schema=public
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev_access_secret_salad_change_in_production_123456789}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev_refresh_secret_salad_change_in_production_987654321}
+      JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN:-15m}
+      JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
+      CORS_ORIGIN_CUSTOMER: ${CORS_ORIGIN_CUSTOMER:-http://localhost:3000}
+      CORS_ORIGIN_ADMIN: ${CORS_ORIGIN_ADMIN:-http://localhost:3001}
+      CORS_ORIGIN_WEBSITE: ${CORS_ORIGIN_WEBSITE:-http://localhost:3002}
+      WHM_HOST: ${WHM_HOST:-https://127.0.0.1:2087}
+      WHM_USERNAME: ${WHM_USERNAME:-root}
+      WHM_API_TOKEN: ${WHM_API_TOKEN:-dev_whm_api_token}
+    ports:
+      - "${API_PORT:-4000}:4000"
+    volumes:
+      - ./apps/api/src:/app/apps/api/src
+      - ./apps/api/prisma:/app/apps/api/prisma
+      - ./apps/api/tsconfig.json:/app/apps/api/tsconfig.json
+      - ./apps/api/nest-cli.json:/app/apps/api/nest-cli.json
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - salad_network
+
+  customer-portal:
+    build:
+      context: .
+      dockerfile: apps/customer-portal/Dockerfile
+      target: dev
+    container_name: salad_customer_portal
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "${CUSTOMER_PORTAL_PORT:-3000}:3000"
+    volumes:
+      - ./apps/customer-portal/src:/app/apps/customer-portal/src
+      - ./apps/customer-portal/public:/app/apps/customer-portal/public
+      - ./apps/customer-portal/next.config.ts:/app/apps/customer-portal/next.config.ts
+      - ./apps/customer-portal/postcss.config.mjs:/app/apps/customer-portal/postcss.config.mjs
+      - ./apps/customer-portal/tsconfig.json:/app/apps/customer-portal/tsconfig.json
+    depends_on:
+      - api
+    networks:
+      - salad_network
+
+  admin-portal:
+    build:
+      context: .
+      dockerfile: apps/admin-portal/Dockerfile
+      target: dev
+    container_name: salad_admin_portal
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "${ADMIN_PORTAL_PORT:-3001}:3001"
+    volumes:
+      - ./apps/admin-portal/src:/app/apps/admin-portal/src
+      - ./apps/admin-portal/public:/app/apps/admin-portal/public
+      - ./apps/admin-portal/next.config.ts:/app/apps/admin-portal/next.config.ts
+      - ./apps/admin-portal/postcss.config.mjs:/app/apps/admin-portal/postcss.config.mjs
+      - ./apps/admin-portal/tsconfig.json:/app/apps/admin-portal/tsconfig.json
+    depends_on:
+      - api
+    networks:
+      - salad_network
+
+  website:
+    build:
+      context: .
+      dockerfile: apps/website/Dockerfile
+      target: dev
+    container_name: salad_website
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      PORT: 3002
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "${WEBSITE_PORT:-3002}:3002"
+    volumes:
+      - ./apps/website/src:/app/apps/website/src
+      - ./apps/website/public:/app/apps/website/public
+      - ./apps/website/next.config.ts:/app/apps/website/next.config.ts
+      - ./apps/website/postcss.config.mjs:/app/apps/website/postcss.config.mjs
+      - ./apps/website/tsconfig.json:/app/apps/website/tsconfig.json
+    depends_on:
+      - api
+    networks:
+      - salad_network
 
 volumes:
-  postgres_dev_data:
+  postgres_data:
+  redis_data:
+
+networks:
+  salad_network:
+    driver: bridge

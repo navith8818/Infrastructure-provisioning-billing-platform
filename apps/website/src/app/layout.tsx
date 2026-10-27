@@ -13,9 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CloudHost — Cloud Infrastructure Provisioning & Billing Platform",
-  description:
-    "Enterprise-grade cloud provisioning, WHM/cPanel automation, and real-time billing platform.",
+  title: "Server Salad Cloud Services",
+  description: "Cloud Infrastructure Provisioning, Web Hosting & Cloud Solutions.",
 };
 
 export default function RootLayout({
@@ -28,7 +27,7 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full scroll-smooth`}
     >
-      <body className="min-h-full flex flex-col font-sans antialiased text-[#111827] bg-[#FFFFFF] selection:bg-[#F57E20]/20 selection:text-black">
+      <body className="min-h-full flex flex-col font-sans antialiased text-[#111827] bg-white">
         {children}
       </body>
     </html>
