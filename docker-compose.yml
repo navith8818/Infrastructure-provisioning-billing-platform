@@ -1,4 +1,4 @@
-﻿services:
+services:
   postgres:
     image: postgres:16-alpine
     container_name: salad_postgres
@@ -80,6 +80,7 @@
       target: dev
     container_name: salad_customer_portal
     restart: unless-stopped
+    command: pnpm exec next dev -H 0.0.0.0 -p 3000 --webpack
     environment:
       NODE_ENV: development
       PORT: 3000
@@ -106,6 +107,7 @@
       target: dev
     container_name: salad_admin_portal
     restart: unless-stopped
+    command: pnpm exec next dev -H 0.0.0.0 -p 3001 --webpack
     environment:
       NODE_ENV: development
       PORT: 3001
@@ -132,6 +134,7 @@
       target: dev
     container_name: salad_website
     restart: unless-stopped
+    command: pnpm exec next dev -H 0.0.0.0 -p 3002 --webpack
     environment:
       NODE_ENV: development
       PORT: 3002
