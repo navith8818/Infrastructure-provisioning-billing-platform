@@ -3,6 +3,7 @@ import type { Response, Request } from 'express';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { AuthService } from './auth.service.js';
+import { Throttle } from '@nestjs/throttler';
 
 const REFRESH_COOKIE_NAME = 'refreshToken';
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -11,6 +12,7 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 export class AuthController {
     constructor(private authService: AuthService){}
 
+    @Throttle({ default: { limit: 3, ttl: 60000 } }) // Max 3 registrations per minute
     @Post('register')
     async register(
         @Body() registerDto: RegisterDto,
@@ -31,6 +33,8 @@ export class AuthController {
         return { accessToken: tokens.accessToken };
     }
 
+
+    @Throttle({ default: { limit: 5, ttl: 60000 } }) // Max 5 attempts per minute
     @Post('login')
     async login(
         @Body() loginDto: LoginDto,

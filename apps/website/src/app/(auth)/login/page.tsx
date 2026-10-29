@@ -1,0 +1,139 @@
+﻿'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { AuthCard } from '@/components/auth/AuthCard';
+import { SocialAuthButton } from '@/components/auth/SocialAuthButton';
+import { AuthDivider } from '@/components/auth/AuthDivider';
+import { AuthAlert } from '@/components/auth/AuthAlert';
+import { FormInput } from '@/components/ui/FormInput';
+import { PasswordInput } from '@/components/ui/PasswordInput';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { Button } from '@/components/ui/Button';
+import { loginCustomer } from '@/lib/auth-api';
+import { useAuth } from '@/context/AuthContext';
+
+export default function LoginPage() {
+  const router = useRouter();
+  const { setAccessToken } = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setSuccessMessage('');
+
+    if (!email.trim() || !password.trim()) {
+      setErrorMessage('Please enter both your email and password.');
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const result = await loginCustomer({ email, password });
+
+      if (result.accessToken) {
+        setAccessToken(result.accessToken);
+      }
+
+      setSuccessMessage('Successfully signed in. Welcome back!');
+
+      setTimeout(() => {
+        router.push('/');
+      }, 700);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Invalid email or password. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = () => {
+    setIsLoading(true);
+    setTimeout(() => {
+      setIsLoading(false);
+      router.push('/');
+    }, 800);
+  };
+
+  return (
+    <AuthCard
+      title="Welcome back"
+      subtitle="Sign in to manage your servers, domains, and cloud services."
+      footerLink={{
+        text: "Don't have an account?",
+        linkText: 'Sign up here',
+        href: '/register',
+      }}
+    >
+      {/* Google Login */}
+      <SocialAuthButton
+        provider="Google"
+        text="Continue with Google"
+        onClick={handleGoogleLogin}
+        isLoading={isLoading}
+      />
+
+      {/* Divider */}
+      <AuthDivider text="Or continue with email" />
+
+      {/* Feedback Messages */}
+      {errorMessage && <AuthAlert type="error" message={errorMessage} />}
+      {successMessage && <AuthAlert type="success" message={successMessage} />}
+
+      {/* Login Form */}
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <FormInput
+          label="Email address"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@domain.com"
+          required
+        />
+
+        <div>
+          <PasswordInput
+            label="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••••••"
+            required
+          />
+        </div>
+
+        <div className="flex items-center justify-between pt-1">
+          <Checkbox
+            checked={rememberMe}
+            onChange={(e) => setRememberMe(e.target.checked)}
+          >
+            Remember for 30 days
+          </Checkbox>
+
+          <Link
+            href="/forgot-password"
+            className="text-[11px] text-[#e8702a] hover:text-[#ff8f4d] font-medium transition-colors"
+          >
+            Forgot password?
+          </Link>
+        </div>
+
+        <Button
+          type="submit"
+          isLoading={isLoading}
+          loadingText="Signing in..."
+          className="mt-2"
+        >
+          Sign in
+        </Button>
+      </form>
+    </AuthCard>
+  );
+}
