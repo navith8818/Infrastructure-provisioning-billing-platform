@@ -148,7 +148,7 @@ export default function RegisterPage() {
           type="text"
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
-          placeholder="Alex Jayawardena"
+          placeholder="Enter your name"
           required
         />
 
@@ -157,7 +157,7 @@ export default function RegisterPage() {
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="alex@domain.com"
+          placeholder="you@domain.com"
           required
         />
 
@@ -166,7 +166,7 @@ export default function RegisterPage() {
             label="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Min 8 characters"
+            placeholder="••••••••••••"
             aria-describedby="password-rules"
             required
           />
