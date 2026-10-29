@@ -1,0 +1,85 @@
+﻿export interface RegisterRequest {
+  fullName: string;
+  email: string;
+  password: string;
+}
+
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+}
+
+export interface RegisterResponse {
+  accessToken?: string;
+  refreshToken?: string;
+  data?: {
+    user?: any;
+    tokens?: AuthTokens;
+  };
+}
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+
+export async function registerCustomer(payload: RegisterRequest): Promise<RegisterResponse> {
+  
+  const nameParts = payload.fullName.trim().split(' ');
+  const firstName = nameParts[0] || 'Customer';
+  const lastName = nameParts.slice(1).join(' ') || firstName;
+
+  // NestJS RegisterDto requires: firstName, lastName, email, password
+  const requestBody = {
+    firstName,
+    lastName,
+    email: payload.email.trim().toLowerCase(),
+    password: payload.password,
+  };
+
+  const response = await fetch(`${API_BASE_URL}/auth/register`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'X-Client-Version': '2.0.0',
+    },
+    body: JSON.stringify(requestBody),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    let errorMsg = 'Registration failed. Please check your details.';
+    if (Array.isArray(data.message)) {
+      errorMsg = data.message.join('. ');
+    } else if (data.message) {
+      errorMsg = data.message;
+    }
+    throw new Error(errorMsg);
+  }
+
+  return data;
+}
+
+// Function to refresh the access token on app load or token expiry
+export async function refreshAccessToken(): Promise<string | null> {
+  try {
+
+    const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+
+      method: 'POST',
+      credentials: 'include', // sends the HttpOnly cookie automatically
+
+    });
+
+    if (!response.ok) return null;
+
+    const data = await response.json();
+
+    return data.accessToken;
+
+  } catch {
+
+    return null;
+    
+  }
+}
