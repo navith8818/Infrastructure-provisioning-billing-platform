@@ -136,6 +136,18 @@ export class AuthService {
     }
   }
 
+  // Verify access token and return user profile
+  async getMeFromToken(token: string) {
+    try {
+      const payload = await this.jwtService.verifyAsync(token, {
+        secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
+      });
+      return this.getMe(payload.sub);
+    } catch {
+      throw new UnauthorizedException('Invalid or expired access token');
+    }
+  }
+
   // ─── LOGOUT ────────────────────────────────────────────
   async logout(userId: string) {
     // Set refreshToken to null — this invalidates all refresh tokens for this user

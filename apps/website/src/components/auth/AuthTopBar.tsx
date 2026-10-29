@@ -8,6 +8,7 @@ import { ArrowLeft } from 'lucide-react';
 export const AuthTopBar: React.FC = () => {
   const pathname = usePathname();
   const isRegister = pathname?.includes('/register');
+  const isLogout = pathname?.includes('/logout');
 
   return (
     <div className="w-full max-w-[1200px] mx-auto flex items-center justify-between py-2">
@@ -19,17 +20,20 @@ export const AuthTopBar: React.FC = () => {
         <span>Back to home</span>
       </Link>
 
-      <div className="flex items-center gap-2">
-        <span className="text-xs text-white/40">
-          {isRegister ? 'Already have an account?' : "Don't have an account?"}
-        </span>
-        <Link
-          href={isRegister ? '/login' : '/register'}
-          className="text-xs font-bold text-[#e8702a] hover:text-[#ff8f4d] transition-colors"
-        >
-          {isRegister ? 'Sign in' : 'Sign up'}
-        </Link>
-      </div>
+      {/* Hide the Switch Link on /logout */}
+      {!isLogout && (
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-white/40">
+            {isRegister ? 'Already have an account?' : "Don't have an account?"}
+          </span>
+          <Link
+            href={isRegister ? '/login' : '/register'}
+            className="text-xs font-bold text-[#e8702a] hover:text-[#ff8f4d] transition-colors"
+          >
+            {isRegister ? 'Sign in' : 'Sign up'}
+          </Link>
+        </div>
+      )}
     </div>
   );
 };

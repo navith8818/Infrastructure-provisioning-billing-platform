@@ -1,23 +1,30 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { refreshAccessToken } from '@/lib/auth-api';
+import { refreshAccessToken, getCurrentUser, logoutUser, UserProfile } from '@/lib/auth-api';
 
 interface AuthContextType {
+  user: UserProfile | null;
   accessToken: string | null;
   setAccessToken: (token: string | null) => void;
+  setUser: (user: UserProfile | null) => void;
+  logout: () => Promise<void>;
   isLoading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType>({
+  user: null,
   accessToken: null,
   setAccessToken: () => {},
+  setUser: () => {},
+  logout: async () => {},
   isLoading: true,
 });
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Stored ONLY in memory (state)
   const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [user, setUser] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   // On initial page load or reload, silently fetch a new access token using the HttpOnly cookie
@@ -26,10 +33,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     async function initAuth() {
       const token = await refreshAccessToken();
-      if (isMounted) {
+
+      if (!isMounted) return;
+
+      if (token) {
         setAccessToken(token);
-        setIsLoading(false);
+        const profile = await getCurrentUser(token);
+        if (isMounted) setUser(profile);
       }
+      setIsLoading(false);
     }
 
     initAuth();
@@ -39,8 +51,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
+  const logout = async () => {
+    await logoutUser();
+    setAccessToken(null);
+    setUser(null);
+  };
+
   return (
-    <AuthContext.Provider value={{ accessToken, setAccessToken, isLoading }}>
+    <AuthContext.Provider value={{ user, accessToken, setAccessToken, setUser, logout, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

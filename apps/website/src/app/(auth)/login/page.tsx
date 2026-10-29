@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AuthCard } from '@/components/auth/AuthCard';
@@ -13,16 +13,35 @@ import { Checkbox } from '@/components/ui/Checkbox';
 import { Button } from '@/components/ui/Button';
 import { loginCustomer } from '@/lib/auth-api';
 import { useAuth } from '@/context/AuthContext';
+import { Loader2 } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { setAccessToken } = useAuth();
+  const { setAccessToken, accessToken, isLoading: authLoading } = useAuth();
+
+  // ROUTE GUARD: If user is ALREADY logged in, redirect away from /login
+  useEffect(() => {
+    if (!authLoading && accessToken) {
+      router.replace('/');
+    }
+  }, [authLoading, accessToken, router]);
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+
+  // Prevent flash of login form if user is already logged in or checking auth
+  if (authLoading || accessToken) {
+    return (
+      <div className="w-full flex flex-col items-center justify-center py-24 text-center">
+        <Loader2 size={24} className="animate-spin text-[#e8702a] mb-3" />
+        <span className="text-xs text-white/40">Redirecting...</span>
+      </div>
+    );
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,7 +133,7 @@ export default function LoginPage() {
             checked={rememberMe}
             onChange={(e) => setRememberMe(e.target.checked)}
           >
-            Remember for 30 days
+            Remember Me
           </Checkbox>
 
           <Link

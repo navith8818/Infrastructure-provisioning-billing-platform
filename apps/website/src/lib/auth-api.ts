@@ -27,6 +27,14 @@ export interface LoginResponse {
   accessToken: string;
 }
 
+export interface UserProfile {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: string;
+}
+
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 export async function registerCustomer(payload: RegisterRequest): Promise<RegisterResponse> {
@@ -112,5 +120,34 @@ export async function refreshAccessToken(): Promise<string | null> {
     return data.accessToken;
   } catch {
     return null;
+  }
+}
+
+// Fetch current user details using in-memory access token
+export async function getCurrentUser(token: string): Promise<UserProfile | null> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/me`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      credentials: 'include',
+    });
+    if (!response.ok) return null;
+    return response.json();
+  } catch {
+    return null;
+  }
+}
+
+// Call backend logout endpoint (clears HttpOnly cookie & invalidates DB session)
+export async function logoutUser(): Promise<void> {
+  try {
+    await fetch(`${API_BASE_URL}/auth/logout`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+  } catch (error) {
+    console.error('Logout error:', error);
   }
 }

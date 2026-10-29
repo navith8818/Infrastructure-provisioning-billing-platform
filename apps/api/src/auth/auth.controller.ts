@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Res, Req, UnauthorizedException } from '@nestjs/common';
+import { Controller, Post, Body, Res, Req, UnauthorizedException, Get } from '@nestjs/common';
 import type { Response, Request } from 'express';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
@@ -98,6 +98,16 @@ export class AuthController {
         });
         
         return { message: 'Logged out successfully' };
+    }
+
+    @Get('me')
+    async getMe(@Req() req: Request) {
+        const authHeader = req.headers.authorization;
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        throw new UnauthorizedException('No access token provided');
+        }
+        const token = authHeader.split(' ')[1];
+        return this.authService.getMeFromToken(token);
     }
 
 }

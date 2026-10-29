@@ -46,14 +46,7 @@ export const AuthCard: React.FC<AuthCardProps> = ({
         {children}
       </div>
 
-      {footerLink && (
-        <div className="text-center mt-6 text-xs text-white/40">
-          {footerLink.text}{' '}
-          <Link href={footerLink.href} className="text-[#e8702a] font-semibold hover:underline">
-            {footerLink.linkText}
-          </Link>
-        </div>
-      )}
+    
 
       {footerText && !footerLink && (
         <div className="text-center mt-6 text-xs text-white/40">
