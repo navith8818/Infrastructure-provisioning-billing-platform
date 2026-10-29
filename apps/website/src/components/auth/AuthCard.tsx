@@ -10,6 +10,7 @@ interface AuthCardProps {
     linkText: string;
     href: string;
   };
+  footerText?: string;
 }
 
 export const AuthCard: React.FC<AuthCardProps> = ({
@@ -17,6 +18,7 @@ export const AuthCard: React.FC<AuthCardProps> = ({
   subtitle,
   children,
   footerLink,
+  footerText,
 }) => {
   return (
     <div className="w-full">
@@ -50,6 +52,12 @@ export const AuthCard: React.FC<AuthCardProps> = ({
           <Link href={footerLink.href} className="text-[#e8702a] font-semibold hover:underline">
             {footerLink.linkText}
           </Link>
+        </div>
+      )}
+
+      {footerText && !footerLink && (
+        <div className="text-center mt-6 text-xs text-white/40">
+          {footerText}
         </div>
       )}
     </div>
