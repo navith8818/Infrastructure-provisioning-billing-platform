@@ -102,6 +102,40 @@ export class AuthService {
     return tokens;
   }
 
+  // Verify token from cookie, rotate tokens, and update database
+  async refreshTokensFromCookie(refreshToken: string) {
+    try {
+      const payload = await this.jwtService.verifyAsync(refreshToken, {
+
+        secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
+
+      });
+
+      return await this.refreshTokens(payload.sub, refreshToken);
+
+    } catch {
+      
+      throw new ForbiddenException('Invalid or expired refresh token');
+
+    }
+  }
+
+  async logoutByRefreshToken(refreshToken: string) {
+    try {
+
+      const payload = await this.jwtService.verifyAsync(refreshToken, {
+
+        secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
+
+      });
+
+      await this.logout(payload.sub);
+
+    } catch {
+      // Token might already be invalid, proceed quietly
+    }
+  }
+
   // ─── LOGOUT ────────────────────────────────────────────
   async logout(userId: string) {
     // Set refreshToken to null — this invalidates all refresh tokens for this user

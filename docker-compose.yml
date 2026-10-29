@@ -42,9 +42,15 @@ services:
       target: dev
     container_name: salad_api
     restart: unless-stopped
+    env_file:
+      - ./apps/api/.env
     environment:
       NODE_ENV: development
       PORT: 4000
+      TSC_WATCHFILE: "FixedPollingInterval"
+      TSC_WATCHDIRECTORY: "FixedPollingInterval"
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "300"
       DATABASE_URL: postgresql://${POSTGRES_USER:-salad_admin}:${POSTGRES_PASSWORD:-salad_secret_password}@postgres:5432/${POSTGRES_DB:-serversalad_db}?schema=public
       REDIS_HOST: redis
       REDIS_PORT: 6379

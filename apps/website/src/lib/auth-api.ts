@@ -21,6 +21,7 @@ export interface RegisterResponse {
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 export async function registerCustomer(payload: RegisterRequest): Promise<RegisterResponse> {
+  
   const nameParts = payload.fullName.trim().split(' ');
   const firstName = nameParts[0] || 'Customer';
   const lastName = nameParts.slice(1).join(' ') || firstName;
@@ -35,6 +36,7 @@ export async function registerCustomer(payload: RegisterRequest): Promise<Regist
 
   const response = await fetch(`${API_BASE_URL}/auth/register`, {
     method: 'POST',
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
@@ -56,4 +58,28 @@ export async function registerCustomer(payload: RegisterRequest): Promise<Regist
   }
 
   return data;
+}
+
+// Function to refresh the access token on app load or token expiry
+export async function refreshAccessToken(): Promise<string | null> {
+  try {
+
+    const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+
+      method: 'POST',
+      credentials: 'include', // sends the HttpOnly cookie automatically
+
+    });
+
+    if (!response.ok) return null;
+
+    const data = await response.json();
+
+    return data.accessToken;
+
+  } catch {
+
+    return null;
+    
+  }
 }

@@ -12,11 +12,14 @@ import { PasswordInput } from '@/components/ui/PasswordInput';
 import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Button } from '@/components/ui/Button';
-import { calculatePasswordStrength } from '@/lib/auth-validation';
+import { calculatePasswordStrength, validatePassword } from '@/lib/auth-validation';
 import { registerCustomer } from '@/lib/auth-api';
+import { useAuth } from '@/context/AuthContext';
+
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { setAccessToken } = useAuth();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -38,8 +41,15 @@ export default function RegisterPage() {
       return;
     }
 
-    if (password.length < 8) {
-      setErrorMessage('Password must be at least 8 characters long.');
+    if (fullName.trim().length < 2) {
+      setErrorMessage('Full name must be at least 2 characters long.');
+      return;
+    }
+
+    const passwordCheck = validatePassword(password);
+
+    if (!passwordCheck.isValid) {
+      setErrorMessage(passwordCheck.error || 'Password does not meet complexity requirements.');
       return;
     }
 
@@ -62,14 +72,8 @@ export default function RegisterPage() {
         password,
       });
 
-      const accessToken = result.data?.tokens?.accessToken || result.accessToken;
-      const refreshToken = result.data?.tokens?.refreshToken || result.refreshToken;
-
-      if (accessToken) {
-        localStorage.setItem('accessToken', accessToken);
-        if (refreshToken) {
-          localStorage.setItem('refreshToken', refreshToken);
-        }
+      if (result.accessToken) {
+        setAccessToken(result.accessToken);
       }
 
       setSuccessMessage('Account created successfully! Redirecting...');
@@ -142,9 +146,11 @@ export default function RegisterPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Min 8 characters"
+            aria-describedby="password-rules"
             required
           />
           <PasswordStrengthMeter strength={strength} value={password} />
+          
         </div>
 
         <PasswordInput

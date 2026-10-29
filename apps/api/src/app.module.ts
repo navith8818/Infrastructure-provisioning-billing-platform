@@ -12,6 +12,7 @@ import { AuthModule } from './auth/auth.module.js';
     // Load .env file and make ConfigService available everywhere
     ConfigModule.forRoot({
       isGlobal: true,
+      
     }),
     // Rate limiting — 60 requests per 60 seconds per IP (global)
     ThrottlerModule.forRoot({
