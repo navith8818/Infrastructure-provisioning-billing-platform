@@ -5,7 +5,7 @@ import dns from 'dns/promises';
 
 @Injectable()
 export class CatalogService {
-  constructor(private prisma: PrismaService) { }
+  constructor(private prisma: PrismaService) {}
 
   async getProducts() {
     const products = await this.prisma.hostingProduct.findMany({
@@ -50,11 +50,13 @@ export class CatalogService {
       isPopular: product.isPopular,
     };
   }
+
   async checkDomain(dto: CheckDomainDto) {
     const cleanDomain = dto.domain.trim().toLowerCase();
     const isRegistration = dto.type === DomainType.REGISTERED;
     let isPointerConfigured = false;
     const suggestedNameservers = ['ns1.serversalad.com', 'ns2.serversalad.com'];
+
     if (!isRegistration) {
       // Check existing authoritative NS records for external domain
       try {
@@ -67,6 +69,7 @@ export class CatalogService {
         isPointerConfigured = false;
       }
     }
+
     return {
       domain: cleanDomain,
       type: dto.type,
@@ -75,5 +78,21 @@ export class CatalogService {
       isPointerConfigured,
       suggestedNameservers,
     };
+  }
+
+  // API_CONTRACT.md Section 3.1: GET /catalog/addons/email-plans
+  async getEmailPlans() {
+    return [
+      {
+        id: 'spacemail-pro',
+        name: 'Spacemail Pro',
+        mailboxCount: 1,
+        storageGb: 5,
+        aliasesCount: 10,
+        trialDays: 30,
+        renewalPriceYearlyUsd: 11.76,
+        priceLkr: 0,
+      },
+    ];
   }
 }

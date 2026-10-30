@@ -24,7 +24,7 @@ export interface OrderState {
   setupMode: 'new' | 'migrate';
   migrationDetails: MigrationDetails;
   domains: DomainItem[];
-  selectedEmailPlan?: any | null;
+  selectedEmailPlan: EmailPlan | null;
   includeAutoBackup?: boolean;
   promoCode?: string;
   discountPercentage?: number;
@@ -46,4 +46,15 @@ export interface DomainCheckResponse {
   status: 'valid' | 'invalid';
   isPointerConfigured: boolean;
   suggestedNameservers: string[];
+}
+export interface EmailPlan {
+  id: string;
+  name: string;
+  mailboxCount: number;
+  storageGb: number;
+  aliasesCount: number;
+  trialDays: number;
+  renewalPriceYearlyUsd: number;
+  priceLkr: number;
+  assignedDomain: string | null;
 }

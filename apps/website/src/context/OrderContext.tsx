@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { HostingProduct, OrderState, DomainItem } from '@/types/order';
+import { HostingProduct, OrderState, DomainItem, EmailPlan } from '@/types/order';
 
 interface OrderContextType {
   order: OrderState;
@@ -11,6 +11,8 @@ interface OrderContextType {
   addDomain: (domain: DomainItem) => void;
   removeDomain: (domainName: string) => void;
   clearDomains: () => void;
+  setEmailPlan: (emailPlan: EmailPlan | null) => void;
+  toggleAutoBackup: () => void; // Step 4
 }
 
 const DEFAULT_PLAN: HostingProduct = {
@@ -32,23 +34,18 @@ const OrderContext = createContext<OrderContextType | undefined>(undefined);
 export function OrderProvider({ children }: { children: React.ReactNode }) {
   const [order, setOrder] = useState<OrderState>({
     plan: DEFAULT_PLAN,
-    setupMode: 'new', // Option A default
+    setupMode: 'new',
     migrationDetails: { sourceUrl: '', cpanelUser: '', notes: '' },
     domains: [],
+    selectedEmailPlan: null,
+    includeAutoBackup: true, // Defaults to true per API_CONTRACT
   });
 
   useEffect(() => {
     const saved = localStorage.getItem('server_salad_order');
     if (saved) {
       try {
-        const parsed = JSON.parse(saved);
-        setOrder({
-          plan: parsed.plan || DEFAULT_PLAN,
-          setupMode: parsed.setupMode || 'new',
-          migrationDetails: parsed.migrationDetails || { sourceUrl: '', cpanelUser: '', notes: '' },
-          // Ensure domains is always guaranteed to be an array:
-          domains: Array.isArray(parsed.domains) ? parsed.domains : [],
-        });
+        setOrder(JSON.parse(saved));
       } catch (err) {
         console.error('Failed to parse cached order state', err);
       }
@@ -61,7 +58,7 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
   };
 
   const selectPlan = (plan: HostingProduct) => {
-    persist({ ...order, plan, domains: [] }); // Reset domains when plan switches
+    persist({ ...order, plan, domains: [], selectedEmailPlan: null });
   };
 
   const setSetupMode = (setupMode: 'new' | 'migrate') => {
@@ -76,21 +73,40 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addDomain = (domain: DomainItem) => {
-    const currentDomains = Array.isArray(order?.domains) ? order.domains : [];
-    if (currentDomains.some((d) => d.name === domain.name)) return;
-    persist({ ...order, domains: [...currentDomains, domain] });
+    if (order.domains.some((d) => d.name === domain.name)) return;
+    persist({ ...order, domains: [...order.domains, domain] });
   };
 
   const removeDomain = (domainName: string) => {
-    const currentDomains = Array.isArray(order?.domains) ? order.domains : [];
+    const updatedDomains = order.domains.filter((d) => d.name !== domainName);
+    // If assigned email domain was deleted, reassign or set to null
+    let updatedEmail = order.selectedEmailPlan;
+    if (updatedEmail?.assignedDomain === domainName) {
+      updatedEmail = {
+        ...updatedEmail,
+        assignedDomain: updatedDomains[0]?.name || null,
+      };
+    }
     persist({
       ...order,
-      domains: currentDomains.filter((d) => d.name !== domainName),
+      domains: updatedDomains,
+      selectedEmailPlan: updatedEmail,
     });
   };
 
   const clearDomains = () => {
-    persist({ ...order, domains: [] });
+    persist({ ...order, domains: [], selectedEmailPlan: null });
+  };
+
+  const setEmailPlan = (selectedEmailPlan: EmailPlan | null) => {
+    persist({ ...order, selectedEmailPlan });
+  };
+
+  const toggleAutoBackup = () => {
+    persist({
+      ...order,
+      includeAutoBackup: !order.includeAutoBackup,
+    });
   };
 
   return (
@@ -103,6 +119,8 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
         addDomain,
         removeDomain,
         clearDomains,
+        setEmailPlan,
+        toggleAutoBackup,
       }}
     >
       {children}

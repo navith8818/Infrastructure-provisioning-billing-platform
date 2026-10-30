@@ -65,30 +65,66 @@ export default function OrderLayout({ children }: { children: React.ReactNode })
                 </div>
               </div>
 
-              <div className="space-y-2">
+              {/* Steps Vertical Timeline with Dynamic Orange Connector Line */}
+              <div className="pl-1 space-y-0">
                 {STEPS.map((step, idx) => {
-                  const isCurrent = idx === currentIdx;
                   const isCompleted = idx < currentIdx;
+                  const isCurrent = idx === currentIdx;
+                  const isClickable = idx <= currentIdx;
+                  const isLast = idx === STEPS.length - 1;
+
                   return (
                     <div
                       key={step.id}
-                      onClick={() => idx <= currentIdx && router.push(step.path)}
-                      className={`flex items-center gap-3.5 py-1.5 ${idx <= currentIdx ? 'cursor-pointer' : 'cursor-not-allowed opacity-40'
+                      onClick={() => isClickable && router.push(step.path)}
+                      className={`flex items-start gap-3.5 group ${isClickable ? 'cursor-pointer' : 'cursor-not-allowed opacity-45'
                         }`}
                     >
-                      <div
-                        className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${isCurrent
-                          ? 'bg-[#F57E20] text-white'
-                          : isCompleted
-                            ? 'bg-[#18110b] text-[#F57E20] border border-[#F57E20]/60'
-                            : 'bg-[#141418] text-white/40 border border-white/10'
-                          }`}
-                      >
-                        {isCompleted ? <Check size={14} className="stroke-[3]" /> : idx + 1}
+                      {/* Left Column: Circle Node + Dedicated Connector Line */}
+                      <div className="flex flex-col items-center flex-shrink-0">
+                        {/* Step Circle Node */}
+                        <div
+                          className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 z-10 ${isCurrent
+                            ? 'bg-[#F57E20] text-white shadow-lg shadow-[#F57E20]/30'
+                            : isCompleted
+                              ? 'bg-[#18110b] text-[#F57E20] border border-[#F57E20]/60'
+                              : 'bg-[#141418] text-white/40 border border-white/10'
+                            }`}
+                        >
+                          {isCompleted ? (
+                            <Check size={14} className="stroke-[3]" />
+                          ) : (
+                            <span>{idx + 1}</span>
+                          )}
+                        </div>
+
+                        {/* Connector line between steps: turns orange when previous step is completed */}
+                        {!isLast && (
+                          <div
+                            className={`w-[2px] h-4 my-0.5 rounded-full transition-colors duration-300 ${idx < currentIdx ? 'bg-[#F57E20]' : 'bg-white/10'
+                              }`}
+                          />
+                        )}
                       </div>
-                      <span className={`text-sm ${isCurrent ? 'text-white font-semibold' : 'text-white/50'}`}>
-                        {step.label}
-                      </span>
+
+                      {/* Step Text Label + 'In progress' Pill */}
+                      <div className="pt-1.5 flex flex-col">
+                        <span
+                          className={`text-[14px] font-semibold transition-colors leading-tight ${isCurrent
+                            ? 'text-white'
+                            : isCompleted
+                              ? 'text-white/80 group-hover:text-white'
+                              : 'text-white/40'
+                            }`}
+                        >
+                          {step.label}
+                        </span>
+                        {isCurrent && (
+                          <span className="text-[11px] text-[#F57E20] font-medium tracking-wide mt-1">
+                            In progress
+                          </span>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
@@ -120,21 +156,30 @@ export default function OrderLayout({ children }: { children: React.ReactNode })
               <span className="bg-white/5 text-white font-medium px-2.5 py-0.5 rounded-full border border-white/10">
                 1 {order.plan.name}
               </span>
-              <span className="bg-[#F57E20]/10 text-[#F57E20] font-medium px-2.5 py-0.5 rounded-full border border-[#F57E20]/20">
-                {order.setupMode === 'new' ? 'Option A: New Setup' : 'Option B: Migration'}
-              </span>
+              {order.domains.map((d, i) => (
+                <span key={i} className="bg-white/5 text-white/90 px-2 py-0.5 rounded-full border border-white/10 text-[11px]">
+                  {d.name}
+                </span>
+              ))}
+              {order.selectedEmailPlan && (
+                <span className="bg-[#F57E20]/10 text-[#F57E20] font-medium px-2.5 py-0.5 rounded-full border border-[#F57E20]/20 text-[11px]">
+                  1 {order.selectedEmailPlan.name}
+                </span>
+              )}
+              {order.includeAutoBackup && (
+                <span className="bg-white/5 text-white/90 px-2 py-0.5 rounded-full border border-white/10 text-[11px]">
+                  Auto-Backup
+                </span>
+              )}
             </div>
           </div>
 
           <button
             onClick={handleNext}
             disabled={isNextDisabled}
-            className={`px-8 py-3 rounded-full text-sm font-bold flex items-center gap-2 transition-all ${isNextDisabled
-              ? 'bg-white/10 text-white/30 cursor-not-allowed'
-              : 'bg-[#F57E20] hover:bg-[#E06C12] text-white hover:scale-[1.02] active:scale-95 cursor-pointer'
-              }`}
+            className="px-8 py-3 rounded-full text-sm font-bold bg-[#F57E20] hover:bg-[#E06C12] text-white flex items-center gap-2 transition-all cursor-pointer"
           >
-            <span>Continue</span>
+            <span>{currentIdx === STEPS.length - 1 ? 'Proceed to Checkout' : 'Continue'}</span>
             <ArrowRight size={16} />
           </button>
         </div>

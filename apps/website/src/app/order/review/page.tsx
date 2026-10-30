@@ -1,0 +1,187 @@
+'use client';
+
+import React from 'react';
+import { useRouter } from 'next/navigation';
+import {
+    Globe,
+    Mail,
+    Layers,
+    Database,
+    Edit2,
+    Lock,
+    CheckCircle2,
+    Sparkles,
+} from 'lucide-react';
+import { useOrder } from '@/context/OrderContext';
+
+export default function ReviewPage() {
+    const router = useRouter();
+    const { order } = useOrder();
+
+    const primaryDomain = order.domains[0]?.name || 'No domain selected';
+    const isTrial = order.plan.trial ?? false;
+
+    return (
+        <div className="space-y-8">
+            {/* Header */}
+            <div>
+                <span className="text-xs font-bold uppercase tracking-widest text-[#F57E20]">Step 5: Review</span>
+                <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight mt-2 mb-3">
+                    Ready to deploy your service?
+                </h2>
+                <p className="text-white/60 text-sm leading-relaxed max-w-xl">
+                    Review the connected products and domain associations below. Once confirmed, proceed to final checkout and instant provisioning.
+                </p>
+            </div>
+
+            {/* Association Tree Card */}
+            <div className="bg-[#121217] border border-white/10 rounded-3xl p-7 relative overflow-hidden">
+                {/* Root Domain Header */}
+                <div className="flex items-center justify-between pb-6 border-b border-white/10">
+                    <div className="flex items-center gap-3.5">
+                        <div className="w-10 h-10 rounded-xl bg-[#F57E20]/10 border border-[#F57E20]/20 flex items-center justify-center text-[#F57E20]">
+                            <Globe size={20} />
+                        </div>
+                        <div>
+                            <span className="text-xs font-semibold text-white/40 uppercase tracking-wider block">
+                                Target Primary Domain
+                            </span>
+                            <span className="text-xl font-bold text-white">{primaryDomain}</span>
+                        </div>
+                    </div>
+
+                    <button
+                        onClick={() => router.push('/order/domain')}
+                        className="text-xs font-semibold text-white/50 hover:text-[#F57E20] flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                        <Edit2 size={13} />
+                        <span>Change</span>
+                    </button>
+                </div>
+
+                {/* Connected Services Tree */}
+                <div className="pt-6 space-y-3.5">
+                    <span className="text-[11px] font-bold text-white/40 uppercase tracking-widest block mb-4">
+                        Services to be provisioned:
+                    </span>
+
+                    {/* 1. Hosting Container */}
+                    <div className="flex items-center justify-between p-4 rounded-2xl bg-white/[0.03] border border-white/5">
+                        <div className="flex items-center gap-3.5">
+                            <div className="w-9 h-9 rounded-xl bg-white/5 text-[#F57E20] flex items-center justify-center">
+                                <Layers size={18} />
+                            </div>
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <span className="text-sm font-bold text-white">{order.plan.name}</span>
+                                    <span className="text-xs text-white/50">({order.plan.tagline})</span>
+                                    {isTrial && (
+                                        <span className="text-[10px] font-bold uppercase tracking-wider bg-[#F57E20]/15 text-[#F57E20] border border-[#F57E20]/30 px-2 py-0.5 rounded-full flex items-center gap-1">
+                                            <Sparkles size={10} /> Trial
+                                        </span>
+                                    )}
+                                </div>
+                                <span className="text-xs text-white/40 block mt-0.5">
+                                    {order.plan.cpu} · {order.plan.storage} · {order.setupMode === 'new' ? 'Clean Install' : 'Migration Concierge'}
+                                </span>
+                            </div>
+                        </div>
+                        <span className="text-xs font-bold text-white">
+                            LKR {order.plan.priceMonthlyLkr.toLocaleString()}/mo
+                        </span>
+                    </div>
+
+                    {/* 2. Lifetime SSL Certificate */}
+                    <div className="flex items-center justify-between p-4 rounded-2xl bg-white/[0.03] border border-white/5">
+                        <div className="flex items-center gap-3.5">
+                            <div className="w-9 h-9 rounded-xl bg-white/5 text-emerald-400 flex items-center justify-center">
+                                <Lock size={18} />
+                            </div>
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <span className="text-sm font-bold text-white">Let’s Encrypt Wildcard SSL</span>
+                                    <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+                                        Free Lifetime
+                                    </span>
+                                </div>
+                                <span className="text-xs text-white/40 block mt-0.5">
+                                    Automated installation and auto-renewal
+                                </span>
+                            </div>
+                        </div>
+                        <span className="text-xs font-bold text-emerald-400">Included</span>
+                    </div>
+
+                    {/* 3. Spacemail Pro (if configured) */}
+                    {order.selectedEmailPlan && (
+                        <div className="flex items-center justify-between p-4 rounded-2xl bg-white/[0.03] border border-white/5">
+                            <div className="flex items-center gap-3.5">
+                                <div className="w-9 h-9 rounded-xl bg-white/5 text-[#F57E20] flex items-center justify-center">
+                                    <Mail size={18} />
+                                </div>
+                                <div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-sm font-bold text-white">{order.selectedEmailPlan.name}</span>
+                                        <span className="text-[10px] font-bold uppercase tracking-wider bg-[#F57E20]/15 text-[#F57E20] border border-[#F57E20]/30 px-2 py-0.5 rounded-full">
+                                            30-Day Trial
+                                        </span>
+                                    </div>
+                                    <span className="text-xs text-white/40 block mt-0.5">
+                                        Assigned to {order.selectedEmailPlan.assignedDomain || primaryDomain} · 5 GB Cloud Storage
+                                    </span>
+                                </div>
+                            </div>
+                            <div className="text-right">
+                                <span className="text-xs font-bold text-white">LKR 0.00</span>
+                                <span className="text-[10px] text-white/40 block">
+                                    ${order.selectedEmailPlan.renewalPriceYearlyUsd}/yr after
+                                </span>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* 4. Daily AutoBackup (if enabled) */}
+                    {order.includeAutoBackup && (
+                        <div className="flex items-center justify-between p-4 rounded-2xl bg-white/[0.03] border border-white/5">
+                            <div className="flex items-center gap-3.5">
+                                <div className="w-9 h-9 rounded-xl bg-white/5 text-[#F57E20] flex items-center justify-center">
+                                    <Database size={18} />
+                                </div>
+                                <div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-sm font-bold text-white">Daily AutoBackup Suite</span>
+                                        <span className="text-[10px] font-bold uppercase tracking-wider bg-white/10 text-white/80 border border-white/10 px-2 py-0.5 rounded-full">
+                                            Active
+                                        </span>
+                                    </div>
+                                    <span className="text-xs text-white/40 block mt-0.5">
+                                        7-Day rolling snapshot retention with 1-click restore
+                                    </span>
+                                </div>
+                            </div>
+                            <span className="text-xs font-bold text-emerald-400">Included</span>
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* Initial Charge Summary Card */}
+            <div className="p-5 rounded-2xl bg-[#09090c] border border-white/5 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                    <CheckCircle2 size={16} className="text-[#F57E20]" />
+                    <span className="text-xs text-white/70">Initial charge due today:</span>
+                </div>
+                <div className="text-right">
+                    <span className="text-lg font-extrabold text-white">
+                        {isTrial ? 'LKR 0.00' : `LKR ${order.plan.priceMonthlyLkr.toLocaleString()}`}
+                    </span>
+                    {isTrial && (
+                        <span className="text-[10px] text-emerald-400 block font-medium">
+                            Free Trial Activated · No immediate charge
+                        </span>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}

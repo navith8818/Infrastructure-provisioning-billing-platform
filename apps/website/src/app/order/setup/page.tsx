@@ -1,11 +1,28 @@
 'use client';
 
-import React from 'react';
-import { CheckCircle2, ShieldCheck } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { CheckCircle2, ShieldCheck, Loader2 } from 'lucide-react';
 import { useOrder } from '@/context/OrderContext';
+import { useAuth } from '@/context/AuthContext';
 
 export default function SetupPage() {
+  const router = useRouter();
+  const { user, accessToken, logout, isLoading: authLoading } = useAuth();
+  useEffect(() => {
+    if (!authLoading && !accessToken) {
+      router.replace('/login');
+    }
+  }, [authLoading, accessToken, router]);
   const { order, setSetupMode, setMigrationDetails } = useOrder();
+  if (authLoading || !accessToken) {
+    return (
+      <div className="w-full flex flex-col items-center justify-center py-24 text-center">
+        <Loader2 size={24} className="animate-spin text-[#e8702a] mb-3" />
+        <span className="text-xs text-white/40">Verifying session...</span>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -20,15 +37,14 @@ export default function SetupPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-        
+
         {/* OPTION A: Start a New Hosting Account */}
         <div
           onClick={() => setSetupMode('new')}
-          className={`relative p-8 rounded-3xl border transition-all cursor-pointer flex flex-col justify-between ${
-            order.setupMode === 'new'
-              ? 'bg-[#141418] border-[#F57E20] shadow-lg shadow-[#F57E20]/10'
-              : 'bg-[#111115] border-white/5 hover:border-white/15'
-          }`}
+          className={`relative p-8 rounded-3xl border transition-all cursor-pointer flex flex-col justify-between ${order.setupMode === 'new'
+            ? 'bg-[#141418] border-[#F57E20] shadow-lg shadow-[#F57E20]/10'
+            : 'bg-[#111115] border-white/5 hover:border-white/15'
+            }`}
         >
           {order.setupMode === 'new' && (
             <div className="absolute top-5 right-5 bg-[#F57E20] text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full">
@@ -54,11 +70,10 @@ export default function SetupPage() {
         {/* OPTION B: Migrate Existing Hosting */}
         <div
           onClick={() => setSetupMode('migrate')}
-          className={`relative p-8 rounded-3xl border transition-all cursor-pointer flex flex-col justify-between ${
-            order.setupMode === 'migrate'
-              ? 'bg-[#141418] border-[#F57E20]'
-              : 'bg-[#111115] border-white/5 hover:border-white/15'
-          }`}
+          className={`relative p-8 rounded-3xl border transition-all cursor-pointer flex flex-col justify-between ${order.setupMode === 'migrate'
+            ? 'bg-[#141418] border-[#F57E20]'
+            : 'bg-[#111115] border-white/5 hover:border-white/15'
+            }`}
         >
           <div>
             <span className="text-[11px] font-bold tracking-widest uppercase text-[#F57E20] block mb-2">Option B</span>

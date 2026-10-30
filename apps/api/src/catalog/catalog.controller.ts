@@ -16,9 +16,14 @@ export class CatalogController {
     return this.catalogService.getProductBySlug(slug);
   }
 
-  // API_CONTRACT.md Section 3.1: POST /catalog/domains/check
   @Post('domains/check')
   async checkDomain(@Body() dto: CheckDomainDto) {
     return this.catalogService.checkDomain(dto);
+  }
+
+  // API_CONTRACT.md Section 3.1: GET /catalog/addons/email-plans
+  @Get('addons/email-plans')
+  async getEmailPlans() {
+    return this.catalogService.getEmailPlans();
   }
 }
