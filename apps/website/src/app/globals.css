@@ -4,8 +4,8 @@
 @theme {
   --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: var(--font-geist-mono), monospace;
-  --color-brand-orange: #F57E20;
-  --color-brand-orange-hover: #E06C12;
+  --color-brand-orange: #E8702A;
+  --color-brand-orange-hover: #D2611F;
   --color-brand-dark: #323D41;
   --color-brand-dark-hover: #262E31;
   --color-brand-gray-light: #F4F5F6;
@@ -17,4 +17,26 @@ body {
   color: #111827;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* ============================================================
+   Dark Theme Browser Autofill Override
+   ============================================================ */
+input:-webkit-autofill,
+input:-webkit-autofill:hover, 
+input:-webkit-autofill:focus, 
+input:-webkit-autofill:active {
+  /* Inner shadow replaces the browser's white box with your theme dark */
+  -webkit-box-shadow: 0 0 0 1000px #121218 inset !important;
+  box-shadow: 0 0 0 1000px #121218 inset !important;
+  
+  /* Forces text and cursor to remain bright white */
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff !important;
+  
+  /* Matches your rounded-xl input corners */
+  border-radius: 0.75rem !important;
+  
+  /* Prevents any white flash during state transitions */
+  transition: background-color 5000s ease-in-out 0s;
 }

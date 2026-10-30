@@ -1,7 +1,7 @@
-
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { OrderProvider } from "@/context/OrderContext";
+import { AuthProvider } from "@/context/AuthContext";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -31,7 +31,11 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full scroll-smooth`}
     >
       <body className="min-h-full flex flex-col font-sans antialiased text-[#111827] bg-white">
-        <OrderProvider>{children}</OrderProvider>
+        <AuthProvider>
+          <OrderProvider>
+            {children}
+          </OrderProvider>
+        </AuthProvider>
       </body>
     </html>
   );

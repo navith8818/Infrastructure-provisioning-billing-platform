@@ -8,7 +8,7 @@ RUN pnpm config set fetch-retries 5 && \
     pnpm config set fetch-timeout 600000
 
 # OpenSSL for Prisma engine
-RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update -y && apt-get install -y openssl procps && rm -rf /var/lib/apt/lists/*
 
 # --- Dependencies Layer ---
 FROM base AS deps

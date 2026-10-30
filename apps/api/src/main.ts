@@ -31,7 +31,7 @@ async function bootstrap() {
       process.env.CORS_ORIGIN_ADMIN,
       process.env.CORS_ORIGIN_CUSTOMER,
       process.env.CORS_ORIGIN_WEBSITE,
-    ],
+    ].filter(Boolean) as string[],
 
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true, // Allow cookies/headers
