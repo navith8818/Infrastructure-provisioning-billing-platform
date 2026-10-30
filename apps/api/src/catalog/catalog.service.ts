@@ -1,0 +1,79 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { CheckDomainDto, DomainType } from './dto/check-domain.dto.js';
+import dns from 'dns/promises';
+
+@Injectable()
+export class CatalogService {
+  constructor(private prisma: PrismaService) { }
+
+  async getProducts() {
+    const products = await this.prisma.hostingProduct.findMany({
+      where: { published: true },
+      orderBy: { priceMonthlyLkr: 'asc' },
+    });
+
+    return products.map((p) => ({
+      id: p.slug,
+      name: p.name,
+      tagline: p.tagline,
+      type: p.type,
+      priceMonthlyLkr: Number(p.priceMonthlyLkr),
+      priceRenewalUsd: Number(p.priceRenewalUsd),
+      cpu: p.cpu,
+      storage: p.storage,
+      domainsAllowed: p.domainsAllowed,
+      trial: p.trial,
+      features: p.features,
+      isPopular: p.isPopular,
+    }));
+  }
+
+  async getProductBySlug(slug: string) {
+    const product = await this.prisma.hostingProduct.findUnique({
+      where: { slug },
+    });
+    if (!product) throw new NotFoundException(`Product ${slug} not found`);
+
+    return {
+      id: product.slug,
+      name: product.name,
+      tagline: product.tagline,
+      type: product.type,
+      priceMonthlyLkr: Number(product.priceMonthlyLkr),
+      priceRenewalUsd: Number(product.priceRenewalUsd),
+      cpu: product.cpu,
+      storage: product.storage,
+      domainsAllowed: product.domainsAllowed,
+      trial: product.trial,
+      features: product.features,
+      isPopular: product.isPopular,
+    };
+  }
+  async checkDomain(dto: CheckDomainDto) {
+    const cleanDomain = dto.domain.trim().toLowerCase();
+    const isRegistration = dto.type === DomainType.REGISTERED;
+    let isPointerConfigured = false;
+    const suggestedNameservers = ['ns1.serversalad.com', 'ns2.serversalad.com'];
+    if (!isRegistration) {
+      // Check existing authoritative NS records for external domain
+      try {
+        const nsRecords = await dns.resolveNs(cleanDomain);
+        isPointerConfigured = nsRecords.some((ns) =>
+          ns.toLowerCase().includes('serversalad.com'),
+        );
+      } catch {
+        // DNS lookup failed or not yet propagated
+        isPointerConfigured = false;
+      }
+    }
+    return {
+      domain: cleanDomain,
+      type: dto.type,
+      priceLkr: isRegistration ? 3850 : 0,
+      status: 'valid',
+      isPointerConfigured,
+      suggestedNameservers,
+    };
+  }
+}

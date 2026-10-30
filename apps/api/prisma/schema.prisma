@@ -81,3 +81,30 @@ model Invoice {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 }
+enum ProductType {
+  SHARED
+  VPS
+}
+
+model HostingProduct {
+  id              String      @id @default(uuid())
+  slug            String      @unique
+  name            String
+  tagline         String
+  type            ProductType @default(SHARED)
+  priceMonthlyLkr Decimal     @db.Decimal(10, 2)
+  priceRenewalUsd Decimal     @db.Decimal(10, 2)
+  cpu             String
+  storage         String
+  domainsAllowed  Int         @default(1)
+  trial           Boolean     @default(false)
+  features        String[]
+  isPopular       Boolean     @default(false)
+  published       Boolean     @default(true)
+  whmPackageName  String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([slug])
+  @@index([published])
+}

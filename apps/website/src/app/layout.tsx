@@ -1,5 +1,7 @@
+
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { OrderProvider } from "@/context/OrderContext";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -14,7 +16,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Server Salad Cloud Services",
-  description: "Cloud Infrastructure Provisioning, Web Hosting & Cloud Solutions.",
+  description:
+    "Cloud Infrastructure Provisioning, Web Hosting & Cloud Solutions.",
 };
 
 export default function RootLayout({
@@ -28,7 +31,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full scroll-smooth`}
     >
       <body className="min-h-full flex flex-col font-sans antialiased text-[#111827] bg-white">
-        {children}
+        <OrderProvider>{children}</OrderProvider>
       </body>
     </html>
   );
