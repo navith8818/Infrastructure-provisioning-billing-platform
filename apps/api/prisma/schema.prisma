@@ -15,6 +15,9 @@ datasource db {
 
 enum Role {
   ADMIN
+  OPERATIONAL_STAFF
+  SUPPORT_AGENT
+  BILLING_STAFF
   CUSTOMER
 }
 

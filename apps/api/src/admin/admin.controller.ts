@@ -1,0 +1,34 @@
+import { Controller, Get, Post, Body, UseGuards, ForbiddenException, Req } from '@nestjs/common';
+import { AdminService } from './admin.service.js';
+import { AdminGuard } from '../common/guards/admin.guard.js';
+import { CreateStaffDto } from './dto/create-staff.dto.js';
+import type { AuthenticatedStaffRequest } from './auth/admin-auth.controller.js';
+
+@Controller('admin')
+@UseGuards(AdminGuard)
+export class AdminController{
+    constructor(private adminService: AdminService){}
+
+    @Get('dashboard/stats')
+    async getDashboardStats(){
+        
+        return this.adminService.getDashboardStats();
+
+    }
+
+    @Get('staff')
+    async getStaffMembers() {
+        return this.adminService.getStaffMembers();
+    }
+
+    @Post('staff')
+    async createStaff(@Body() dto: CreateStaffDto, @Req() req: AuthenticatedStaffRequest) {
+
+        // Only Super Admin can create other staff
+        if (req.user.role !== 'ADMIN') {
+            throw new ForbiddenException('Only Super Administrators can provision staff accounts');
+        }
+        return this.adminService.createStaff(dto);
+    }
+
+}
