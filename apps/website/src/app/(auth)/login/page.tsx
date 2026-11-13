@@ -17,7 +17,7 @@ import { Loader2 } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { setAccessToken, accessToken } = useAuth();
+  const { setAccessToken, setUser, accessToken } = useAuth();
 
   // Read session flag synchronously on first render
   const [hasSession] = useState<boolean>(() => {
@@ -71,6 +71,7 @@ export default function LoginPage() {
         // Fetch user profile immediately so Name is cached before landing on '/'
         const profile = await getCurrentUser(result.accessToken);
         if (profile) {
+          setUser(profile);
           const fullName = `${profile.firstName} ${profile.lastName}`.trim();
           localStorage.setItem('ss_user_name', fullName);
       }

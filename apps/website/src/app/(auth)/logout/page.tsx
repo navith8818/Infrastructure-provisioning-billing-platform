@@ -9,6 +9,15 @@ export default function LogoutPage() {
   const router = useRouter();
   const { user, accessToken, logout, isLoading: authLoading } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [cachedName, setCachedName] = useState<string>('');
+
+  // Read saved name immediately on client mount
+  useEffect(() => {
+    const savedName = localStorage.getItem('ss_user_name');
+    if (savedName) {
+      setCachedName(savedName);
+    }
+  }, []);
 
   // ROUTE GUARD: If session check finishes and user is NOT logged in, redirect immediately to login
   useEffect(() => {
@@ -43,11 +52,18 @@ export default function LogoutPage() {
     );
   }
 
-  const displayName = user ? `${user.firstName} ${user.lastName}`.trim() : 'Customer';
+  // Prioritize active context user -> cached local name -> generic fallback (Never 'Customer')
+  const displayName = user
+    ? `${user.firstName} ${user.lastName}`.trim()
+    : cachedName || 'My Account';
   
-  const initials = user
-    ? `${user.firstName?.[0] || ''}${user.lastName?.[0] || ''}`.toUpperCase() || 'U'
-    : 'SS';
+  const initials = displayName
+    .split(' ')
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2) || 'SS';
 
   return (
     <div className="w-full">
@@ -62,18 +78,21 @@ export default function LogoutPage() {
 
         {/* User Profile Identity Box */}
         <div className="bg-[#0b0b0e] border border-white/10 rounded-2xl p-4 my-5 flex items-center gap-4.5">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#e8702a]/20 to-white/5 border border-white/10 flex items-center justify-center text-[#e8702a] font-bold text-sm shrink-0">
+          <div 
+            suppressHydrationWarning
+            className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#e8702a]/20 to-white/5 border border-white/10 flex items-center justify-center text-[#e8702a] font-bold text-sm shrink-0"
+          >
             {initials}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-[22px] font-semibold text-white truncate capitalize">
+            <div 
+              suppressHydrationWarning
+              className="text-[22px] font-semibold text-white truncate capitalize"
+            >
               {displayName}
             </div>
-            
           </div>
         </div>
-
-    
 
         {/* Action Buttons */}
         <div className="space-y-3">
