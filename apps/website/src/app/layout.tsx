@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { AuthProvider } from "@/context/AuthContext";
+import { AuthNavButton } from "@/components/auth/AuthNavButton";
 import {
   Menu,
   ChevronDown,
@@ -37,7 +40,11 @@ export const metadata: Metadata = {
  * Built using CSS hover groups (group/services, group/support) for zero client-side overhead
  * and server-component compatibility.
  */
-function Header() {
+async function Header() {
+
+  const cookieStore = await cookies();
+  const hasSession = cookieStore.has("refreshToken") || cookieStore.has("ss_auth");
+
   return (
     <header className="fixed top-6 left-4 right-4 z-[100] flex justify-center pointer-events-none">
       <div className="pointer-events-auto relative w-full max-w-[1200px]">
@@ -329,19 +336,8 @@ function Header() {
 
           {/* Right Actions */}
           <div className="hidden lg:flex items-center gap-5 ml-auto">
-            <button
-              type="button"
-              className="text-white/60 hover:text-white transition-colors cursor-pointer"
-              aria-label="Search"
-            >
-              <Search size={16} />
-            </button>
-            <Link
-              href="http://localhost:3000/login"
-              className="text-white/80 hover:text-white text-[13px] font-medium transition-colors"
-            >
-              Sign In
-            </Link>
+            
+            <AuthNavButton initialLoggedIn={hasSession} />
             <Link
               href="#pricing"
               className="bg-[#e8702a] hover:bg-[#d2611f] text-white text-[13px] font-semibold px-5 py-2 rounded-full transition-all hover:scale-[1.02] active:scale-95"
@@ -619,9 +615,11 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full scroll-smooth`}
     >
       <body className="min-h-full flex flex-col font-sans antialiased text-white bg-[#0a0a0a]">
-        <Header />
-        <main className="flex-1 w-full">{children}</main>
-        <Footer />
+        <AuthProvider>
+          <Header />
+          <main className="flex-1 w-full">{children}</main>
+          <Footer />
+        </AuthProvider>
       </body>
     </html>
   );

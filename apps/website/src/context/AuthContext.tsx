@@ -22,26 +22,33 @@ const AuthContext = createContext<AuthContextType>({
 });
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Stored ONLY in memory (state)
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // On initial page load or reload, silently fetch a new access token using the HttpOnly cookie
   useEffect(() => {
     let isMounted = true;
 
     async function initAuth() {
-      const token = await refreshAccessToken();
+      try {
+        const token = await refreshAccessToken();
+        if (!isMounted) return;
 
-      if (!isMounted) return;
+        if (token) {
+          setAccessToken(token);
+          // Unblock the page immediately once token status is verified
+          setIsLoading(false);
 
-      if (token) {
-        setAccessToken(token);
-        const profile = await getCurrentUser(token);
-        if (isMounted) setUser(profile);
+          // Fetch profile asynchronously in the background (no UI blocking)
+          getCurrentUser(token).then((profile) => {
+            if (isMounted && profile) setUser(profile);
+          });
+        } else {
+          setIsLoading(false);
+        }
+      } catch {
+        if (isMounted) setIsLoading(false);
       }
-      setIsLoading(false);
     }
 
     initAuth();
@@ -52,6 +59,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const logout = async () => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('ss_user_name');
+    }
     await logoutUser();
     setAccessToken(null);
     setUser(null);

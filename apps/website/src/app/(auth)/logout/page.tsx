@@ -10,7 +10,7 @@ export default function LogoutPage() {
   const { user, accessToken, logout, isLoading: authLoading } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  // ROUTE GUARD: If authentication check finishes and user is NOT logged in, redirect to login
+  // ROUTE GUARD: If session check finishes and user is NOT logged in, redirect immediately to login
   useEffect(() => {
     if (!authLoading && !accessToken) {
       router.replace('/login');
@@ -44,7 +44,7 @@ export default function LogoutPage() {
   }
 
   const displayName = user ? `${user.firstName} ${user.lastName}`.trim() : 'Customer';
-  const displayEmail = user?.email || 'Authenticated user';
+  
   const initials = user
     ? `${user.firstName?.[0] || ''}${user.lastName?.[0] || ''}`.toUpperCase() || 'U'
     : 'SS';
@@ -66,21 +66,14 @@ export default function LogoutPage() {
             {initials}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-[20px] font-semibold text-white truncate">
+            <div className="text-[22px] font-semibold text-white truncate capitalize">
               {displayName}
             </div>
-            <div className="text-[12px] text-white/40 truncate">
-              {displayEmail}
-            </div>
+            
           </div>
         </div>
 
-        {/* Warning / Re-access Notice */}
-        <div className="flex items-center justify-center gap-2 mb-6 px-2 text-center">
-          <p className="text-xs text-white/50 leading-relaxed">
-            You'll need to log in again to access hosting manager.
-          </p>
-        </div>
+    
 
         {/* Action Buttons */}
         <div className="space-y-3">
