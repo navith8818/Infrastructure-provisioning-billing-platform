@@ -45,6 +45,8 @@ model User {
   refreshToken String?          // Hashed refresh token (null = logged out)
   services  HostingService[]
   invoices  Invoice[]
+  orders        Order[]
+  tickets       SupportTicket[]
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
 }
@@ -110,4 +112,103 @@ model HostingProduct {
 
   @@index([slug])
   @@index([published])
+}
+
+// 1. INFRASTRUCTURE & SERVERS
+
+enum ServerHealthStatus {
+  ONLINE
+  MAINTENANCE
+  DEGRADED
+  OFFLINE
+}
+
+model HostingServer {
+  id                String             @id @default(uuid())
+  name              String
+  hostname          String             @unique
+  ipAddress         String
+  status            ServerHealthStatus @default(ONLINE)
+  accountsCount     Int                @default(0)
+  accountsLimit     Int                @default(250)
+  cpuUsagePct       Float              @default(0.0)
+  ramUsageGb        Float              @default(0.0)
+  storageUsageGb    Float              @default(0.0)
+  allocationEnabled Boolean            @default(true)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+}
+
+// 2. ORDERS
+
+enum OrderStatus {
+  PENDING
+  AWAITING_PAYMENT
+  PROCESSING
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+model Order {
+  id          String      @id @default(uuid())
+  orderNumber String      @unique
+  userId      String
+  total       Decimal     @db.Decimal(10, 2)
+  status      OrderStatus @default(AWAITING_PAYMENT)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  @@index([status])
+}
+
+// 3. SUPPORT TICKETS
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_FOR_CUSTOMER
+  CLOSED
+}
+
+model SupportTicket {
+  id           String         @id @default(uuid())
+  ticketNumber String         @unique
+  userId       String
+  subject      String
+  priority     TicketPriority @default(MEDIUM)
+  status       TicketStatus   @default(OPEN)
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  @@index([status])
+}
+
+// 4. PROVISIONING QUEUE
+
+enum ProvisioningJobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  RETRYING
+  CANCELLED
+}
+
+model ProvisioningJob {
+  id            String                @id @default(uuid())
+  jobCode       String                @unique
+  serviceDomain String
+  status        ProvisioningJobStatus @default(QUEUED)
+  errorMessage  String?
+  attemptsCount Int                   @default(1)
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  @@index([status])
 }
