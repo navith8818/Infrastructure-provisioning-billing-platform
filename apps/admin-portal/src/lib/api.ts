@@ -1,6 +1,4 @@
-import { FishOff } from 'lucide-react';
 import { refreshAdminToken } from './auth-api';
-import { attemptToFulfillDynamicSegmentFromBFCache } from 'next/dist/client/components/segment-cache/cache';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 

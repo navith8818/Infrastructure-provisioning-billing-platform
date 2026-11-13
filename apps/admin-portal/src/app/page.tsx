@@ -4,6 +4,7 @@
 import React from 'react';
 import { useAdminAuth } from '@/context/AdminAuthContext';
 import { LogOut, ShieldCheck, User } from 'lucide-react';
+import Link from 'next/link';
 
 export default function DashboardHome() {
   const { user, logout } = useAdminAuth();
@@ -29,13 +30,13 @@ export default function DashboardHome() {
             <span className="px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-orange-50 text-[#e8702a] border border-[#e8702a]/30">
               {user?.role.replace('_', ' ')}
             </span>
-            <button
-              onClick={() => logout()}
+            <Link
+              href="/logout"
               className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer"
             >
               <LogOut size={14} />
               <span>Sign Out</span>
-            </button>
+            </Link>
           </div>
         </div>
 

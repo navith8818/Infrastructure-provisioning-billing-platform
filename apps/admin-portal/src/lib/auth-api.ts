@@ -49,18 +49,29 @@ export async function loginAdmin(email: string, password: string): Promise<Admin
 
 }
 
+let activeRefreshPromise: Promise<string | null> | null = null;
+
 export async function refreshAdminToken(): Promise<string | null> {
-  try {
-    const response = await fetch(`${API_BASE_URL}/admin/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include',
-    });
-    if (!response.ok) return null;
-    const data = await response.json();
-    return data.accessToken;
-  } catch {
-    return null;
+  // If a refresh is already in flight, reuse the same promise
+  if (activeRefreshPromise) {
+    return activeRefreshPromise;
   }
+  activeRefreshPromise = (async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/admin/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!response.ok) return null;
+      const data = await response.json();
+      return data.accessToken;
+    } catch {
+      return null;
+    } finally {
+      activeRefreshPromise = null;
+    }
+  })();
+  return activeRefreshPromise;
 }
 
 export async function getAdminProfile(accessToken: string): Promise<StaffUser> {
