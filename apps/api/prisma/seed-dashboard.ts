@@ -144,8 +144,11 @@ async function main() {
       if (o !== 1 || d >= 2) {
         await prisma.invoice.create({
           data: {
-            userId: firstUser.id,
+            invoiceNumber: `INV-${Date.now()}-${d}-${o}`,
+            customerId: firstUser.id,
             amount: amount,
+            paidAmount: amount,
+            outstandingBalance: 0.0,
             status: InvoiceStatus.PAID,
             dueDate: pointDate,
             paidAt: pointDate,
@@ -161,8 +164,11 @@ async function main() {
     const user = createdCustomers[i % createdCustomers.length];
     await prisma.invoice.create({
       data: {
-        userId: user.id,
+        invoiceNumber: `INV-${Date.now()}-UNPAID-${i}`,
+        customerId: user.id,
         amount: 4580.0,
+        paidAmount: 0.0,
+        outstandingBalance: 4580.0,
         status: InvoiceStatus.UNPAID,
         dueDate: new Date(Date.now() + i * 86400000),
       },

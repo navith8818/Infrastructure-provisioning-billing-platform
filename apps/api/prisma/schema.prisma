@@ -175,164 +175,20 @@ enum ServerHealthStatus {
   OFFLINE
 }
 
-// ==========================================
-// 1. INFRASTRUCTURE & HOSTING SERVERS
-// ==========================================
-
-enum ProviderType {
-  HESTIA
-  WHM
-  CPANEL
-  PROXMOX
-  OTHER
-}
-
-enum ServerType {
-  SHARED_HOSTING
-  VPS
-  DEDICATED
-  CLOUD
-}
-
-enum ServerStatus {
-  ACTIVE
-  MAINTENANCE
-  DISABLED
-  OFFLINE
-}
-
-enum ConnectionStatus {
-  CONNECTED
-  FAILED
-  UNKNOWN
-}
-
-enum HealthStatus {
-  HEALTHY
-  WARNING
-  CRITICAL
-  UNKNOWN
-}
-
-enum SyncOperation {
-  CONNECTION_TEST
-  HEALTH_CHECK
-  ACCOUNT_SYNC
-  DOMAIN_SYNC
-  METRIC_COLLECTION
-}
-
-enum SyncStatus {
-  SUCCESS
-  FAILED
-}
-
 model HostingServer {
-  id                  String             @id @default(uuid())
-  name                String
-  hostname            String             @unique
-  ipAddress           String
-  description         String?
-  location            String?            // e.g. "London, UK", "Falkenstein, DE"
-  operatingSystem     String?            // e.g. "Ubuntu 22.04 LTS"
-
-  // Provider & Infrastructure Configuration
-  providerType        ProviderType       @default(HESTIA)
-  serverType          ServerType         @default(SHARED_HOSTING)
-  panelUrl            String?            // e.g. "https://node-01.serversalad.com:8083"
-  apiEndpoint         String?            // Provider API base endpoint
-  panelVersion        String?            // e.g. "1.8.12"
-
-  // Configured Capacity Information
-  cpuCores            Int?               // Configured CPU cores
-  totalMemoryGB       Float?             // Configured total RAM in GB
-  totalDiskGB         Float?             // Configured total NVMe/SSD storage in GB
-  bandwidthLimitGB    Float?             // Configured monthly transfer limit
-  maxHostingAccounts  Int?               @default(250) // Maximum allowed hosting accounts
-
-  // Live Metric Telemetry (Preserved for existing dashboard compatibility)
-  accountsCount       Int                @default(0)
-  accountsLimit       Int                @default(250)
-  cpuUsagePct         Float              @default(0.0)
-  ramUsageGb          Float              @default(0.0)
-  storageUsageGb      Float              @default(0.0)
-
-  // Operational & Health Status
-  status              ServerStatus       @default(ACTIVE)
-  connectionStatus    ConnectionStatus   @default(UNKNOWN)
-  healthStatus        HealthStatus       @default(UNKNOWN)
-  allocationEnabled   Boolean            @default(false) // Safe default: off until verified
-
-  // Timestamps & Audit
-  lastConnectionTestAt DateTime?
-  lastHealthCheckAt    DateTime?
-  decommissionedAt     DateTime?
-  createdAt            DateTime          @default(now())
-  updatedAt            DateTime          @updatedAt
-
-  // 1:1 Sensitive Credentials
-  credential          HostingServerCredential?
-
-  // 1:N Historical Metric Snapshots
-  metrics             HostingServerMetric[]
-
-  // 1:N Sync & Health Logs
-  syncLogs            HostingServerSyncLog[]
-
-  @@index([status])
-  @@index([providerType])
-  @@index([healthStatus])
-}
-
-model HostingServerCredential {
-  id                    String        @id @default(uuid())
-  hostingServerId       String        @unique
-  apiAccessKeyEncrypted String        @db.Text
-  apiSecretEncrypted    String        @db.Text
-  encryptionKeyVersion  String        @default("v1")
-  createdAt             DateTime      @default(now())
-  updatedAt             DateTime      @updatedAt
-
-  hostingServer         HostingServer @relation(fields: [hostingServerId], references: [id], onDelete: Restrict)
-
-  @@index([hostingServerId])
-}
-
-model HostingServerMetric {
-  id                     String        @id @default(uuid())
-  hostingServerId        String
-  cpuUsagePercent        Float?        // 0.0 - 100.0 (Nullable if agent cannot read)
-  memoryUsagePercent     Float?        // 0.0 - 100.0
-  diskUsagePercent       Float?        // 0.0 - 100.0
-  usedMemoryGB           Float?
-  usedDiskGB             Float?
-  uptimeSeconds          BigInt?       // Server uptime in seconds
-  activeHostingAccounts  Int?
-  activeWebDomains       Int?
-  recordedAt             DateTime      @default(now())
-  createdAt              DateTime      @default(now())
-
-  hostingServer          HostingServer @relation(fields: [hostingServerId], references: [id], onDelete: Cascade)
-
-  @@index([hostingServerId])
-  @@index([recordedAt])
-  @@index([hostingServerId, recordedAt])
-}
-
-model HostingServerSyncLog {
-  id              String        @id @default(uuid())
-  hostingServerId String
-  operation       SyncOperation
-  status          SyncStatus
-  message         String?       @db.Text
-  startedAt       DateTime      @default(now())
-  completedAt     DateTime?
-  createdAt       DateTime      @default(now())
-
-  hostingServer   HostingServer @relation(fields: [hostingServerId], references: [id], onDelete: Cascade)
-
-  @@index([hostingServerId])
-  @@index([startedAt])
+  id                String             @id @default(uuid())
+  name              String
+  hostname          String             @unique
+  ipAddress         String
+  status            ServerHealthStatus @default(ONLINE)
+  accountsCount     Int                @default(0)
+  accountsLimit     Int                @default(250)
+  cpuUsagePct       Float              @default(0.0)
+  ramUsageGb        Float              @default(0.0)
+  storageUsageGb    Float              @default(0.0)
+  allocationEnabled Boolean            @default(true)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
 }
 
 // 2. ORDERS

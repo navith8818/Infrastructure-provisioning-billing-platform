@@ -171,7 +171,7 @@ export class AdminService {
         take: 4,
         orderBy: { createdAt: 'desc' },
         include: {
-          user: { select: { firstName: true, lastName: true, email: true } },
+          customer: { select: { firstName: true, lastName: true, email: true } },
         },
       }),
 
@@ -524,7 +524,7 @@ export class AdminService {
       ...recentInvoices.slice(0, 1).map((inv) => ({
         id: `act-inv-${inv.id}`,
         action: inv.status === 'PAID' ? 'INVOICE_SETTLED' : 'INVOICE_GENERATED',
-        details: `Invoice for ${inv.user.firstName} ${inv.user.lastName} (LKR ${Number(inv.amount).toFixed(2)}) is ${inv.status}`,
+        details: `Invoice for ${inv.customer.firstName} ${inv.customer.lastName} (LKR ${Number(inv.amount).toFixed(2)}) is ${inv.status}`,
         actor: 'Billing Engine',
         timestamp: '1h ago',
       })),
@@ -591,7 +591,7 @@ export class AdminService {
         recentInvoices: recentInvoices.map((inv) => ({
           id: inv.id,
           invoiceNumber: `INV-${inv.id.slice(0, 8).toUpperCase()}`,
-          customerName: `${inv.user.firstName} ${inv.user.lastName}`,
+          customerName: `${inv.customer.firstName} ${inv.customer.lastName}`,
           amount: Number(inv.amount),
           status: inv.status,
           dueDate: inv.dueDate,
