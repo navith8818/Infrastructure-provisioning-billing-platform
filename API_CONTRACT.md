@@ -336,7 +336,66 @@ Lists saved tokenized cards (Masked only: zero raw PAN/CVV).
 #### `POST /customer/billing/payhere/preapprove`
 Generates PayHere Preapproval authorization hash to open PayHere's hosted card tokenization modal.
 
----
+### 4.3 Customer Billing & Financial Hub (`/customer/billing`)
+
+#### `GET /customer/billing/summary`
+Returns high-level financial metrics and active subscription indicators.
+- **Access:** `CUSTOMER` (Bearer JWT)
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "currentPlanName": "Web Hosting Essential",
+    "currentPlanPrice": 458.00,
+    "billingCycle": "monthly",
+    "nextBillingDate": "2026-11-15T00:00:00.000Z",
+    "autoRenew": true,
+    "creditBalance": 25.00,
+    "totalOutstanding": 0.00,
+    "activeSubscriptionsCount": 1
+  }
+}
+```
+
+#### `GET /customer/billing/invoices`
+Lists customer invoices with status filters (`all`, `unpaid`, `paid`, `overdue`, `cancelled`).
+- **Access:** `CUSTOMER` (Strict row-level isolation: `customerId === req.user.id`)
+
+#### `GET /customer/billing/invoices/:id/pdf`
+Streams the binary PDF invoice (`Content-Type: application/pdf`).
+
+#### `POST /customer/billing/invoices/:id/pay`
+Settles an unpaid invoice using vaulted tokens or account credit.
+- **Headers:** `Idempotency-Key: <uuid_v4>`
+- **Request Body:** `{ "paymentMethodId": "pm_01" }` or `{ "useCreditBalance": true }`
+
+#### `GET /customer/billing/payment-methods`
+Returns tokenized credit cards (Masked only: zero raw PAN/CVV).
+
+#### `POST /customer/billing/payhere/preapprove`
+Generates PayHere Preapproval HMAC-MD5 security hash to tokenize a new card.
+
+#### `DELETE /customer/billing/payment-methods/:id`
+Deletes a saved card token vault entry.
+
+#### `GET /customer/billing/subscriptions`
+Lists active recurring hosting subscriptions with auto-renewal status.
+
+#### `PATCH /customer/billing/subscriptions/:id/auto-renew`
+Toggles automatic renewal (`{ "autoRenew": boolean }`).
+
+#### `GET /customer/billing/transactions`
+Lists payment transaction logs and gateway settlement references.
+
+#### `POST /customer/billing/transactions/:id/refund`
+Submits an authorized customer refund request.
+
+#### `GET /customer/billing/address` & `PUT /customer/billing/address`
+Retrieves and updates legal tax & company billing entity address.
+
+#### `POST /customer/billing/redeem-promo`
+Redeems an account credit voucher code (`{ "code": "WELCOME25" }`).
 
 ## 5. Admin Portal Infrastructure & Operations Endpoints
 

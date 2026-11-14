@@ -28,7 +28,16 @@ enum ServiceStatus {
 enum InvoiceStatus {
   UNPAID
   PAID
+  OVERDUE
   CANCELLED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESSFUL
+  FAILED
+  REFUND_PENDING
   REFUNDED
 }
 
@@ -71,19 +80,62 @@ model HostingService {
 }
 
 model Invoice {
-  id        String        @id @default(uuid())
-  userId    String
-  amount    Decimal       @db.Decimal(10, 2)
-  status    InvoiceStatus @default(UNPAID)
-  dueDate   DateTime
-  paidAt    DateTime?
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
+  id                 String               @id @default(uuid())
+  invoiceNumber      String               @unique
+  customerId         String
+  amount             Decimal              @db.Decimal(10, 2)
+  paidAmount         Decimal              @default(0.00) @db.Decimal(10, 2)
+  outstandingBalance Decimal              @db.Decimal(10, 2)
+  status             InvoiceStatus        @default(UNPAID)
+  dueDate            DateTime
+  paidAt             DateTime?
+  customer           User                 @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  transactions       PaymentTransaction[]
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  @@index([customerId])
+  @@index([status])
 }
+
 enum ProductType {
   SHARED
   VPS
+}
+
+model PaymentMethod {
+  id             String    @id @default(uuid())
+  customerId     String
+  provider       String    @default("PAYHERE")
+  brand          String    // "visa", "mastercard"
+  last4          String    // "4242"
+  expMonth       Int
+  expYear        Int
+  cardholderName String
+  customerToken  String    // Encrypted PayHere customer token
+  isDefault      Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  @@index([customerId])
+}
+
+model PaymentTransaction {
+  id                  String          @id @default(uuid())
+  transactionRef      String          @unique // e.g. "TXN-88412"
+  customerId          String
+  invoiceId           String
+  provider            String          @default("PAYHERE")
+  amount              Decimal         @db.Decimal(10, 2)
+  currency            String          @default("USD")
+  status              PaymentStatus   @default(SUCCESSFUL)
+  gatewayPaymentId    String?         // PayHere payment_id
+  refundedAmount      Decimal?        @db.Decimal(10, 2)
+  refundReason        String?
+  refundedAt          DateTime?
+  invoice             Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  createdAt           DateTime        @default(now())
+
+  @@index([customerId])
+  @@index([invoiceId])
+  @@index([status])
 }
 
 model HostingProduct {
