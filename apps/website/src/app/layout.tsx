@@ -619,9 +619,15 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col font-sans antialiased text-white bg-[#0a0a0a]">
         <AuthProvider>
-          <Header />
-          <main className="flex-1 w-full">{children}</main>
-          <Footer />
+          <OrderProvider>
+            <ConditionalChrome>
+              <Header />
+            </ConditionalChrome>
+            <main className="flex-1 w-full">{children}</main>
+            <ConditionalChrome>
+              <Footer />
+            </ConditionalChrome>
+          </OrderProvider>
         </AuthProvider>
       </body>
     </html>

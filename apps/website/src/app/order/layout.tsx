@@ -3,7 +3,7 @@
 import React from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { X, Check, ArrowLeft, ArrowRight, Layers } from 'lucide-react';
-import { useOrder } from '@/context/OrderContext';
+import { OrderProvider, useOrder } from '@/context/OrderContext';
 
 const STEPS = [
   { id: 'setup', label: 'Get started', path: '/order/setup' },
@@ -13,7 +13,7 @@ const STEPS = [
   { id: 'review', label: 'Review', path: '/order/review' },
 ];
 
-export default function OrderLayout({ children }: { children: React.ReactNode }) {
+function OrderLayoutContent({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { order } = useOrder();
@@ -186,5 +186,12 @@ export default function OrderLayout({ children }: { children: React.ReactNode })
 
       </div>
     </div>
+  );
+}
+export default function OrderLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <OrderProvider>
+      <OrderLayoutContent>{children}</OrderLayoutContent>
+    </OrderProvider>
   );
 }
