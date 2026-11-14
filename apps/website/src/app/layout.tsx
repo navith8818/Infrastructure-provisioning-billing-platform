@@ -5,6 +5,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { AuthProvider } from "@/context/AuthContext";
 import { AuthNavButton } from "@/components/auth/AuthNavButton";
+import { SiteShell } from "@/components/layout/SiteShell";
 import {
   Menu,
   ChevronDown,
@@ -616,9 +617,9 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col font-sans antialiased text-white bg-[#0a0a0a]">
         <AuthProvider>
-          <Header />
-          <main className="flex-1 w-full">{children}</main>
-          <Footer />
+          <SiteShell header={<Header />} footer={<Footer />}>
+            {children}
+          </SiteShell>
         </AuthProvider>
       </body>
     </html>
