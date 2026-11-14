@@ -4,7 +4,9 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { AuthProvider } from "@/context/AuthContext";
+import { OrderProvider } from "@/context/OrderContext";
 import { AuthNavButton } from "@/components/auth/AuthNavButton";
+import { ConditionalChrome } from "@/components/ConditionalChrome";
 import { SiteShell } from "@/components/layout/SiteShell";
 import {
   Menu,
@@ -337,7 +339,7 @@ async function Header() {
 
           {/* Right Actions */}
           <div className="hidden lg:flex items-center gap-5 ml-auto">
-            
+
             <AuthNavButton initialLoggedIn={hasSession} />
             <Link
               href="#pricing"
@@ -617,9 +619,9 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col font-sans antialiased text-white bg-[#0a0a0a]">
         <AuthProvider>
-          <SiteShell header={<Header />} footer={<Footer />}>
-            {children}
-          </SiteShell>
+          <Header />
+          <main className="flex-1 w-full">{children}</main>
+          <Footer />
         </AuthProvider>
       </body>
     </html>
