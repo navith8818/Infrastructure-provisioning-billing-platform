@@ -11,34 +11,18 @@ import {
   Minus,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { HostingProduct } from "@/types/order";
 
 // Radius of the spotlight reveal circle in pixels (matching sample web portal)
 const SPOTLIGHT_RADIUS = 260;
 
-// Asset image paths matching Folder_Structure.md (lines 43-49) and sample web portal
+// Asset image paths matching Folder_Structure.md and public asset directory
 const BG_IMAGE_1 = "/assets/images/Base_Image.jpeg";
 const BG_IMAGE_2 = "/assets/images/Reveal_Image.jpeg";
 const WORLD_MAP_SVG = "/assets/maps/World_map_blank_without_borders.svg";
 
 /**
- * Interface representing a hosting plan aligned with API_CONTRACT.md (Section 3.1)
- */
-interface HostingProduct {
-  id: string;
-  name: string;
-  tagline: string;
-  type?: string;
-  priceMonthlyLkr: number;
-  priceRenewalUsd?: number;
-  cpu: string;
-  storage: string;
-  domainsAllowed?: number;
-  trial?: boolean;
-  features: string[];
-}
-
-/**
- * Default catalog fallback data strictly adhering to API_CONTRACT.md (Section 3.1)
+ * Default catalog fallback data strictly adhering to API_CONTRACT.md (Section 3.1).
  * Used if the backend NestJS service is starting up or offline.
  */
 const DEFAULT_PRODUCTS: HostingProduct[] = [
@@ -46,12 +30,14 @@ const DEFAULT_PRODUCTS: HostingProduct[] = [
     id: "web",
     name: "Web Hosting",
     tagline: "Essential",
+    type: "SHARED",
     priceMonthlyLkr: 458,
     priceRenewalUsd: 2.99,
     cpu: "2x CPU Performance",
     storage: "50 GB SSD Cloud storage",
     domainsAllowed: 5,
     trial: true,
+    isPopular: false,
     features: [
       "Fully optimised for WordPress",
       "2x CPU Performance",
@@ -66,12 +52,14 @@ const DEFAULT_PRODUCTS: HostingProduct[] = [
     id: "vps",
     name: "VPS Hosting",
     tagline: "Pro Dedicated",
+    type: "VPS",
     priceMonthlyLkr: 2450,
     priceRenewalUsd: 12.5,
     cpu: "4x Dedicated vCPU",
     storage: "100 GB NVMe Storage",
     domainsAllowed: 10,
     trial: false,
+    isPopular: true,
     features: [
       "Dedicated IP Address",
       "4x Dedicated vCPU",
@@ -83,6 +71,28 @@ const DEFAULT_PRODUCTS: HostingProduct[] = [
     ],
   },
 ];
+
+/**
+ * Helper to persist selected plan into order storage and navigate to setup
+ */
+function persistPlanAndNavigate(router: ReturnType<typeof useRouter>, product: HostingProduct) {
+  try {
+    const saved = localStorage.getItem("server_salad_order");
+    const existing = saved ? JSON.parse(saved) : {};
+    localStorage.setItem(
+      "server_salad_order",
+      JSON.stringify({
+        ...existing,
+        plan: product,
+        domains: [],
+        selectedEmailPlan: null,
+      })
+    );
+  } catch (err) {
+    console.error("Failed to persist selected plan to localStorage", err);
+  }
+  router.push("/order/setup");
+}
 
 /**
  * Custom viewport detection hook for scroll entrance animations.
@@ -114,7 +124,7 @@ function useInView(options = {}) {
 /**
  * Spotlight Reveal Layer:
  * Reveals the illuminated Reveal_Image.jpeg directly beneath the mouse cursor
- * using a dynamic radial-gradient mask (identical to sample web portal).
+ * using a dynamic radial-gradient mask.
  */
 function RevealLayer({
   image,
@@ -174,7 +184,6 @@ function HeroSection() {
     window.addEventListener("mousemove", handleMouseMove);
     document.addEventListener("mouseleave", handleMouseLeave);
 
-    // Smooth linear interpolation (lerp) loop for heavy, fluid spotlight motion
     const update = () => {
       if (smooth.current.x !== -999) {
         smooth.current.x += (mouse.current.x - smooth.current.x) * 0.1;
@@ -197,7 +206,8 @@ function HeroSection() {
   }, []);
 
   const handleDeploy = () => {
-    router.push("/order/setup?plan=web");
+    const webPlan = DEFAULT_PRODUCTS.find((p) => p.id === "web") || DEFAULT_PRODUCTS[0];
+    persistPlanAndNavigate(router, webPlan);
   };
 
   return (
@@ -252,7 +262,7 @@ function HeroSection() {
           </div>
         </div>
 
-        {/* Card 2: Smart Billing (Indented matching sample) */}
+        {/* Card 2: Smart Billing */}
         <div
           className="pointer-events-auto cursor-pointer group flex items-center gap-3 bg-[#111111]/90 backdrop-blur-xl border border-white/5 p-2.5 pr-6 rounded-2xl hero-anim hero-fade shadow-2xl w-max ml-10 hover:bg-[#1a1a1a]/95 hover:border-white/15 hover:-translate-y-1 hover:shadow-black/50 transition-all duration-300"
           style={{ animationDelay: "0.6s" }}
@@ -465,22 +475,23 @@ function PricingSection() {
   useEffect(() => {
     async function loadCatalog() {
       try {
-        const res = await apiFetch("/catalog/products");
-        if (res.ok) {
-          const json = await res.json();
-          if (json.success && Array.isArray(json.data) && json.data.length > 0) {
-            setProducts(json.data);
-          }
+        const result = await apiFetch<HostingProduct[] | { success?: boolean; data?: HostingProduct[] }>(
+          "/catalog/products"
+        );
+
+        const list = Array.isArray(result) ? result : result?.data;
+        if (Array.isArray(list) && list.length > 0) {
+          setProducts(list);
         }
       } catch {
-        // Graceful fallback to default contract products if backend is offline
+        // Gracefully fall back to DEFAULT_PRODUCTS if API is offline
       }
     }
     loadCatalog();
   }, []);
 
-  const handleChoosePlan = (planId: string) => {
-    router.push(`/order/setup?plan=${planId}`);
+  const handleChoosePlan = (product: HostingProduct) => {
+    persistPlanAndNavigate(router, product);
   };
 
   return (
@@ -505,7 +516,7 @@ function PricingSection() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
           {products.map((product, idx) => {
-            const isPopular = product.id === "vps";
+            const isPopular = product.isPopular ?? (product.id === "vps" || product.type === "VPS");
 
             return (
               <div
@@ -527,9 +538,9 @@ function PricingSection() {
                   {product.name}
                 </h4>
                 <p className="text-white/50 text-sm mb-8">
-                  {isPopular
+                  {product.tagline || (isPopular
                     ? "Dedicated resources for growing applications."
-                    : "Perfect for personal sites and small businesses."}
+                    : "Perfect for personal sites and small businesses.")}
                 </p>
 
                 <div className="flex items-baseline gap-2 mb-8 pb-8 border-b border-white/10">
@@ -556,7 +567,7 @@ function PricingSection() {
 
                 <button
                   type="button"
-                  onClick={() => handleChoosePlan(product.id)}
+                  onClick={() => handleChoosePlan(product)}
                   className={`w-full py-4 rounded-full font-semibold transition-all hover:scale-[1.01] active:scale-95 cursor-pointer ${
                     isPopular
                       ? "bg-[#e8702a] hover:bg-[#d2611f] text-white hover:-translate-y-0.5"
@@ -576,7 +587,7 @@ function PricingSection() {
 
 /**
  * Global Network Map Section:
- * Datacenter world map with pulsing radar indicators for London and Colombo (matching sample web portal).
+ * Datacenter world map with pulsing radar indicators for London and Colombo.
  */
 function MapSection() {
   const { ref, isInView } = useInView();
@@ -607,7 +618,7 @@ function MapSection() {
           }`}
           style={{ transitionDelay: "150ms" }}
         >
-          {/* Vector World Map Background from copied asset */}
+          {/* Vector World Map Background */}
           <div
             className="absolute inset-0 opacity-20 pointer-events-none"
             style={{
@@ -618,7 +629,7 @@ function MapSection() {
             }}
           />
 
-          {/* UK Marker matching sample web portal coordinates */}
+          {/* UK Marker */}
           <div
             className="absolute group cursor-pointer"
             style={{ top: "18%", left: "47%" }}
@@ -641,7 +652,7 @@ function MapSection() {
             </div>
           </div>
 
-          {/* Sri Lanka Marker matching sample web portal coordinates */}
+          {/* Sri Lanka Marker */}
           <div
             className="absolute group cursor-pointer"
             style={{ top: "44%", left: "67%" }}
@@ -786,7 +797,7 @@ function FaqSection() {
 export default function HomePage() {
   return (
     <>
-      {/* Visual Animation & Typography Styles matching sample web portal */}
+      {/* Visual Animation & Typography Styles */}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,400;1,500;1,600&display=swap');
 
