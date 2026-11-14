@@ -11,7 +11,7 @@ export const AuthTopBar: React.FC = () => {
   const isLogout = pathname?.includes('/logout');
 
   return (
-    <div className="w-full max-w-[1100px] mx-auto flex items-center justify-between py-[0px] pt-[90px]">
+    <div className="w-full max-w-[1100px] mx-auto flex items-center justify-between py-2">
       <Link 
         href="/" 
         className="flex items-center gap-2 text-white/50 hover:text-white text-xs font-semibold transition-colors group cursor-pointer"
