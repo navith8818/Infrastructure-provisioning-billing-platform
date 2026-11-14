@@ -22,6 +22,14 @@ export default function RegisterPage() {
   const router = useRouter();
   const { setAccessToken, accessToken, isLoading: authLoading } = useAuth();
 
+  // Read session flag synchronously on first render
+  const [hasSession] = useState<boolean>(() => {
+    if (typeof document !== 'undefined') {
+      return document.cookie.includes('ss_auth=1');
+    }
+    return false;
+  });
+
   // ROUTE GUARD: If user is ALREADY logged in, redirect away from /register
   useEffect(() => {
     if (!authLoading && accessToken) {
@@ -42,12 +50,12 @@ export default function RegisterPage() {
 
   
 
-  // Prevent flash of registration form if user is already logged in
-  if (authLoading || accessToken) {
+   // If a session exists, NEVER show the form — redirect immediately
+  if (accessToken || hasSession) {
     return (
       <div className="w-full flex flex-col items-center justify-center py-24 text-center">
         <Loader2 size={24} className="animate-spin text-[#e8702a] mb-3" />
-        <span className="text-xs text-white/40">Redirecting...</span>
+        <span className="text-xs text-white/40">Redirecting to dashboard...</span>
       </div>
     );
   }

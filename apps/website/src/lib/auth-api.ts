@@ -73,7 +73,11 @@ export async function registerCustomer(payload: RegisterRequest): Promise<Regist
     throw new Error(errorMsg);
   }
 
+  if (typeof document !== 'undefined') {
+    document.cookie = 'ss_auth=1; path=/; max-age=604800; SameSite=Lax';
+  }
   return data;
+
 }
 
 export async function loginCustomer(payload: LoginRequest): Promise<LoginResponse> {
@@ -103,21 +107,39 @@ export async function loginCustomer(payload: LoginRequest): Promise<LoginRespons
     throw new Error(errorMsg);
   }
 
+  if (typeof document !== 'undefined') {
+    document.cookie = 'ss_auth=1; path=/; max-age=604800; SameSite=Lax';
+  }
   return data;
+
 }
 
-// Function to refresh the access token on app load or token expiry
+// Function to refresh the access token on app load or token expiry (fast-fail timeout)
 export async function refreshAccessToken(): Promise<string | null> {
   try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 2000); // 2s max
+
     const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
       method: 'POST',
-      credentials: 'include', // sends the HttpOnly cookie automatically
+      credentials: 'include',
+      signal: controller.signal,
     });
+    clearTimeout(timeout);
 
-    if (!response.ok) return null;
-
+    if (!response.ok) {
+      if (typeof document !== 'undefined') {
+        document.cookie = 'ss_auth=; path=/; max-age=0; SameSite=Lax';
+      }
+      return null;
+    }
     const data = await response.json();
-    return data.accessToken;
+    if (data.accessToken && typeof document !== 'undefined') {
+      document.cookie = 'ss_auth=1; path=/; max-age=604800; SameSite=Lax';
+    }
+    return data.accessToken || null;
+
+
   } catch {
     return null;
   }
@@ -126,13 +148,19 @@ export async function refreshAccessToken(): Promise<string | null> {
 // Fetch current user details using in-memory access token
 export async function getCurrentUser(token: string): Promise<UserProfile | null> {
   try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 2000);
+
     const response = await fetch(`${API_BASE_URL}/auth/me`, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
       },
       credentials: 'include',
+      signal: controller.signal,
     });
+    clearTimeout(timeout);
+
     if (!response.ok) return null;
     return response.json();
   } catch {
@@ -142,6 +170,10 @@ export async function getCurrentUser(token: string): Promise<UserProfile | null>
 
 // Call backend logout endpoint (clears HttpOnly cookie & invalidates DB session)
 export async function logoutUser(): Promise<void> {
+  // Instantly clear the client session cookie
+  if (typeof document !== 'undefined') {
+    document.cookie = 'ss_auth=; path=/; max-age=0; SameSite=Lax';
+  }
   try {
     await fetch(`${API_BASE_URL}/auth/logout`, {
       method: 'POST',

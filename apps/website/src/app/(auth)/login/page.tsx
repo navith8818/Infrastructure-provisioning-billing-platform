@@ -11,20 +11,28 @@ import { FormInput } from '@/components/ui/FormInput';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Button } from '@/components/ui/Button';
-import { loginCustomer } from '@/lib/auth-api';
+import { loginCustomer, getCurrentUser } from '@/lib/auth-api';
 import { useAuth } from '@/context/AuthContext';
 import { Loader2 } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { setAccessToken, accessToken, isLoading: authLoading } = useAuth();
+  const { setAccessToken, setUser, accessToken } = useAuth();
 
-  // ROUTE GUARD: If user is ALREADY logged in, redirect away from /login
+  // Read session flag synchronously on first render
+  const [hasSession] = useState<boolean>(() => {
+    if (typeof document !== 'undefined') {
+      return document.cookie.includes('ss_auth=1');
+    }
+    return false;
+  });
+
+  // Client-side redirect fallback
   useEffect(() => {
-    if (!authLoading && accessToken) {
+    if (accessToken || hasSession) {
       router.replace('/');
     }
-  }, [authLoading, accessToken, router]);
+  }, [accessToken, hasSession, router]);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -33,12 +41,12 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
-  // Prevent flash of login form if user is already logged in or checking auth
-  if (authLoading || accessToken) {
+  // If a session exists, NEVER show the form — redirect immediately
+  if (accessToken || hasSession) {
     return (
       <div className="w-full flex flex-col items-center justify-center py-24 text-center">
         <Loader2 size={24} className="animate-spin text-[#e8702a] mb-3" />
-        <span className="text-xs text-white/40">Redirecting...</span>
+        <span className="text-xs text-white/40">Redirecting to dashboard...</span>
       </div>
     );
   }
@@ -60,13 +68,20 @@ export default function LoginPage() {
 
       if (result.accessToken) {
         setAccessToken(result.accessToken);
+        // Fetch user profile immediately so Name is cached before landing on '/'
+        const profile = await getCurrentUser(result.accessToken);
+        if (profile) {
+          setUser(profile);
+          const fullName = `${profile.firstName} ${profile.lastName}`.trim();
+          localStorage.setItem('ss_user_name', fullName);
       }
+    }
 
       setSuccessMessage('Successfully signed in. Welcome back!');
 
       setTimeout(() => {
         router.push('/');
-      }, 700);
+      }, 400);
     } catch (err: any) {
       setErrorMessage(err.message || 'Invalid email or password. Please try again.');
     } finally {

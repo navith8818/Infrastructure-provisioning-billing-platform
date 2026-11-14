@@ -66,6 +66,7 @@ services:
       WHM_API_TOKEN: ${WHM_API_TOKEN:-dev_whm_api_token}
     ports:
       - "${API_PORT:-4000}:4000"
+      - "5555:5555"
     volumes:
       - ./apps/api/src:/app/apps/api/src
       - ./apps/api/prisma:/app/apps/api/prisma

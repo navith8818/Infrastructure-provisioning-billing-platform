@@ -1,10 +1,33 @@
-import { PrismaClient, ProductType } from '@prisma/client';
+// apps/api/prisma/seed.ts
+import { PrismaClient, ProductType, Role } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('🌱 Seeding hosting products catalog...');
+  console.log('🌱 Seeding database...');
 
+  // 1. Seed Initial Super Admin
+  const adminEmail = 'admin@serversalad.com';
+  const existingAdmin = await prisma.user.findUnique({
+    where: { email: adminEmail },
+  });
+
+  if (!existingAdmin) {
+    const hashedPassword = await bcrypt.hash('Admin@ServerSalad2026!', 12);
+    await prisma.user.create({
+      data: {
+        email: adminEmail,
+        password: hashedPassword,
+        firstName: 'System',
+        lastName: 'Administrator',
+        role: Role.ADMIN,
+      },
+    });
+    console.log(`✅ Default Super Admin seeded: ${adminEmail} (Password: Admin@ServerSalad2026!)`);
+  }
+
+  // 2. Seed Catalog Products (Existing code)
   await prisma.hostingProduct.upsert({
     where: { slug: 'web' },
     update: {},
@@ -34,36 +57,14 @@ async function main() {
     },
   });
 
-  await prisma.hostingProduct.upsert({
-    where: { slug: 'vps' },
-    update: {},
-    create: {
-      id: 'vps',
-      slug: 'vps',
-      name: 'VPS Hosting',
-      tagline: 'Pro Dedicated',
-      type: ProductType.VPS,
-      priceMonthlyLkr: 2450.00,
-      priceRenewalUsd: 12.50,
-      cpu: '4x Dedicated vCPU',
-      storage: '100 GB NVMe Storage',
-      domainsAllowed: 10,
-      trial: false,
-      isPopular: true,
-      whmPackageName: 'salad_vps_entry',
-      features: [
-        'Dedicated IP Address',
-        '4x Dedicated vCPU',
-        '100 GB NVMe Storage',
-        'Unlimited Bandwidth',
-        'Root Access Included',
-        'Advanced cPGuard Security',
-        'Free Weekly Backups',
-      ],
-    },
-  });
-
-  console.log('✅ Hosting products seeded.');
+  console.log('✅ Seeding complete.');
 }
 
-main().catch(console.error).finally(() => prisma.$disconnect());
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

@@ -7,6 +7,7 @@ import { AppService } from './app.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
+import { AdminModule } from './admin/admin.module.js';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { CatalogModule } from './catalog/catalog.module.js';
     PrismaModule, 
     AuthModule,
     CatalogModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [
