@@ -8,6 +8,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { AdminModule } from './admin/admin.module.js';
+import { HostingServersModule } from './hosting-servers/hosting-servers.module.js';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { AdminModule } from './admin/admin.module.js';
     AuthModule,
     CatalogModule,
     AdminModule,
+    HostingServersModule,
   ],
   controllers: [AppController],
   providers: [

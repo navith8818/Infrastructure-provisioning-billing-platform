@@ -4,7 +4,7 @@ import {
   Role,
   ServiceStatus,
   InvoiceStatus,
-  ServerHealthStatus,
+  ServerStatus,
   OrderStatus,
   TicketStatus,
   TicketPriority,
@@ -84,12 +84,13 @@ async function main() {
   }
 
   // 4. Seed Infrastructure Nodes
+    // 4. Seed Infrastructure Nodes
   const nodes = [
-    { name: 'US-East WHM Cluster 01', host: 'node-us-east-1.serversalad.com', ip: '198.51.100.10', status: ServerHealthStatus.ONLINE, count: 184, limit: 250, cpu: 28.5, ram: 42.0, storage: 680.0, alloc: true },
-    { name: 'US-East WHM Cluster 02', host: 'node-us-east-2.serversalad.com', ip: '198.51.100.11', status: ServerHealthStatus.ONLINE, count: 210, limit: 250, cpu: 45.2, ram: 52.0, storage: 810.0, alloc: true },
-    { name: 'EU-Central KVM Node 01', host: 'node-eu-central-1.serversalad.com', ip: '198.51.100.20', status: ServerHealthStatus.ONLINE, count: 42, limit: 60, cpu: 18.0, ram: 28.0, storage: 320.0, alloc: true },
-    { name: 'AP-South WHM Cluster 01', host: 'node-ap-south-1.serversalad.com', ip: '198.51.100.30', status: ServerHealthStatus.ONLINE, count: 96, limit: 200, cpu: 32.1, ram: 38.0, storage: 490.0, alloc: true },
-    { name: 'US-West Maintenance Node', host: 'node-us-west-maint.serversalad.com', ip: '198.51.100.40', status: ServerHealthStatus.MAINTENANCE, count: 0, limit: 150, cpu: 4.5, ram: 8.0, storage: 80.0, alloc: false },
+    { name: 'US-East WHM Cluster 01', host: 'node-us-east-1.serversalad.com', ip: '198.51.100.10', status: ServerStatus.ACTIVE, count: 184, limit: 250, cpu: 28.5, ram: 42.0, storage: 680.0, alloc: true },
+    { name: 'US-East WHM Cluster 02', host: 'node-us-east-2.serversalad.com', ip: '198.51.100.11', status: ServerStatus.ACTIVE, count: 210, limit: 250, cpu: 45.2, ram: 52.0, storage: 810.0, alloc: true },
+    { name: 'EU-Central KVM Node 01', host: 'node-eu-central-1.serversalad.com', ip: '198.51.100.20', status: ServerStatus.ACTIVE, count: 42, limit: 60, cpu: 18.0, ram: 28.0, storage: 320.0, alloc: true },
+    { name: 'AP-South WHM Cluster 01', host: 'node-ap-south-1.serversalad.com', ip: '198.51.100.30', status: ServerStatus.ACTIVE, count: 96, limit: 200, cpu: 32.1, ram: 38.0, storage: 490.0, alloc: true },
+    { name: 'US-West Maintenance Node', host: 'node-us-west-maint.serversalad.com', ip: '198.51.100.40', status: ServerStatus.MAINTENANCE, count: 0, limit: 150, cpu: 4.5, ram: 8.0, storage: 80.0, alloc: false },
   ];
 
   for (const n of nodes) {

@@ -1,4 +1,3 @@
-
 import {
   Injectable,
   ConflictException,
@@ -69,12 +68,14 @@ export class AdminService {
 
       // Card 3: Servers
       this.prisma.hostingServer.count(),
-      this.prisma.hostingServer.count({ where: { status: 'ONLINE' } }),
-      this.prisma.hostingServer.count({ where: { status: { not: 'ONLINE' } } }),
+      this.prisma.hostingServer.count({ where: { status: 'ACTIVE' } }),
+      this.prisma.hostingServer.count({ where: { status: { not: 'ACTIVE' } } }),
 
       // Card 4: Orders
       this.prisma.order.count({
-        where: { status: { in: ['AWAITING_PAYMENT', 'PROCESSING', 'PENDING'] } },
+        where: {
+          status: { in: ['AWAITING_PAYMENT', 'PROCESSING', 'PENDING'] },
+        },
       }),
 
       // Card 5: Invoices
@@ -82,7 +83,9 @@ export class AdminService {
 
       // Card 6: Tickets
       this.prisma.supportTicket.count({
-        where: { status: { in: ['OPEN', 'IN_PROGRESS', 'WAITING_FOR_CUSTOMER'] } },
+        where: {
+          status: { in: ['OPEN', 'IN_PROGRESS', 'WAITING_FOR_CUSTOMER'] },
+        },
       }),
 
       // Card 7: Provisioning Issues
@@ -124,7 +127,7 @@ export class AdminService {
         select: { id: true, planId: true, status: true },
       }),
 
-            // 365 Days of Orders for Multi-Range Velocity (7D / 30D / 90D / YTD)
+      // 365 Days of Orders for Multi-Range Velocity (7D / 30D / 90D / YTD)
       this.prisma.order.findMany({
         where: {
           createdAt: {
@@ -171,7 +174,9 @@ export class AdminService {
         take: 4,
         orderBy: { createdAt: 'desc' },
         include: {
-          customer: { select: { firstName: true, lastName: true, email: true } },
+          customer: {
+            select: { firstName: true, lastName: true, email: true },
+          },
         },
       }),
 
@@ -230,12 +235,13 @@ export class AdminService {
       prevStart: Date,
       prevEnd: Date,
     ) => {
-            const points = pointsConfig.map((cfg) => {
+      const points = pointsConfig.map((cfg) => {
         const matchingOrders = rawOrders30d.filter(
           (o) => o.createdAt >= cfg.start && o.createdAt < cfg.end,
         );
         const matchingInvoices = rawInvoices30d.filter(
-          (inv) => inv.paidAt && inv.paidAt >= cfg.start && inv.paidAt < cfg.end,
+          (inv) =>
+            inv.paidAt && inv.paidAt >= cfg.start && inv.paidAt < cfg.end,
         );
 
         const rev = matchingInvoices.reduce(
@@ -252,7 +258,9 @@ export class AdminService {
             o.status === 'PROCESSING' ||
             o.status === 'AWAITING_PAYMENT',
         ).length;
-        const canc = matchingOrders.filter((o) => o.status === 'CANCELLED').length;
+        const canc = matchingOrders.filter(
+          (o) => o.status === 'CANCELLED',
+        ).length;
 
         return {
           date: cfg.date.toISOString().split('T')[0],
@@ -289,7 +297,10 @@ export class AdminService {
             : 0;
 
       const prevRev = rawInvoices30d
-        .filter((inv) => inv.paidAt && inv.paidAt >= prevStart && inv.paidAt < prevEnd)
+        .filter(
+          (inv) =>
+            inv.paidAt && inv.paidAt >= prevStart && inv.paidAt < prevEnd,
+        )
         .reduce((sum, inv) => sum + Number(inv.amount), 0);
       const growthPct =
         prevRev > 0
@@ -320,7 +331,10 @@ export class AdminService {
       const end = new Date(start.getTime() + 86400000);
       range7dConfig.push({
         date: start,
-        label: start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        label: start.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        }),
         start,
         end,
       });
@@ -340,7 +354,10 @@ export class AdminService {
       const end = new Date(start.getTime() + 86400000);
       range30dConfig.push({
         date: start,
-        label: start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        label: start.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        }),
         start,
         end,
       });
@@ -395,7 +412,7 @@ export class AdminService {
       '7d': range7d,
       '30d': range30d,
       '90d': range90d,
-      'ytd': rangeYtd,
+      ytd: rangeYtd,
     };
 
     // 4. Dynamic Aggregation: Chart 2 (Provisioning Throughput - Past 14 Days)
@@ -406,7 +423,12 @@ export class AdminService {
     for (let i = 13; i >= 0; i--) {
       const d = new Date(Date.now() - i * 86400000);
       const key = d.toISOString().split('T')[0];
-      throughputMap.set(key, { succeeded: 0, queued: 0, retrying: 0, failed: 0 });
+      throughputMap.set(key, {
+        succeeded: 0,
+        queued: 0,
+        retrying: 0,
+        failed: 0,
+      });
     }
 
     rawJobs14d.forEach((job) => {
@@ -420,27 +442,47 @@ export class AdminService {
       }
     });
 
-    const provisioningThroughputPoints = Array.from(throughputMap.entries()).map(
-      ([dateStr, counts]) => {
-        const d = new Date(dateStr);
-        const total = counts.succeeded + counts.queued + counts.retrying + counts.failed;
-        return {
-          date: dateStr,
-          label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          ...counts,
-          total,
-        };
-      },
-    );
+    const provisioningThroughputPoints = Array.from(
+      throughputMap.entries(),
+    ).map(([dateStr, counts]) => {
+      const d = new Date(dateStr);
+      const total =
+        counts.succeeded + counts.queued + counts.retrying + counts.failed;
+      return {
+        date: dateStr,
+        label: d.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        }),
+        ...counts,
+        total,
+      };
+    });
 
-    const totalJobs14d = provisioningThroughputPoints.reduce((sum, p) => sum + p.total, 0);
-    const totalSucceeded14d = provisioningThroughputPoints.reduce((sum, p) => sum + p.succeeded, 0);
+    const totalJobs14d = provisioningThroughputPoints.reduce(
+      (sum, p) => sum + p.total,
+      0,
+    );
+    const totalSucceeded14d = provisioningThroughputPoints.reduce(
+      (sum, p) => sum + p.succeeded,
+      0,
+    );
     const provisioningSuccessRatePct =
-      totalJobs14d > 0 ? Math.round((totalSucceeded14d / totalJobs14d) * 100) : 100;
+      totalJobs14d > 0
+        ? Math.round((totalSucceeded14d / totalJobs14d) * 100)
+        : 100;
 
     // 5. Dynamic Aggregation: Chart 3 (Package Tier Distribution & MRR)
-    const totalActiveAccounts = allServices.filter((s) => s.status === 'ACTIVE').length;
-    const colorPalette = ['#e8702a', '#10b981', '#6366f1', '#3b82f6', '#8b5cf6'];
+    const totalActiveAccounts = allServices.filter(
+      (s) => s.status === 'ACTIVE',
+    ).length;
+    const colorPalette = [
+      '#e8702a',
+      '#10b981',
+      '#6366f1',
+      '#3b82f6',
+      '#8b5cf6',
+    ];
 
     const packageTiers = allHostingPlans.map((plan, idx) => {
       const count = allServices.filter(
@@ -449,7 +491,9 @@ export class AdminService {
       const price = Number(plan.monthlyPrice);
       const mrr = count * price;
       const sharePct =
-        totalActiveAccounts > 0 ? Math.round((count / totalActiveAccounts) * 100) : 0;
+        totalActiveAccounts > 0
+          ? Math.round((count / totalActiveAccounts) * 100)
+          : 0;
 
       return {
         id: plan.id,
@@ -466,36 +510,68 @@ export class AdminService {
     const totalMonthlyMrr = packageTiers.reduce((sum, t) => sum + t.mrr, 0);
 
     // 6. Dynamic Aggregation: Chart 4 (Cluster Node Capacity & Density)
-    const clusterNodes = allServers.map((server) => {
-      const accountsCount = server.accountsCount;
-      const accountsLimit = server.accountsLimit || 250;
+    const clusterNodes = allServers.map((server: any) => {
+      const latestMetric = server.metrics?.[0];
+      const accountsLimit =
+        server.maxHostingAccounts || server.accountsLimit || 250;
+      const accountsCount =
+        latestMetric?.activeHostingAccounts ?? server.accountsCount ?? 0;
       const accountsAvailable = Math.max(0, accountsLimit - accountsCount);
       const utilizationPct =
-        accountsLimit > 0 ? Math.round((accountsCount / accountsLimit) * 100) : 0;
+        accountsLimit > 0
+          ? Math.round((accountsCount / accountsLimit) * 100)
+          : 0;
+
+      const cpuCores = server.cpuCores || 8;
+      const cpuLoadPct =
+        latestMetric?.cpuUsagePercent ?? server.cpuUsagePct ?? 0.0;
+      const ramTotalGb = server.totalMemoryGB || 64.0;
+      const ramUsageGb = latestMetric?.usedMemoryGB ?? server.ramUsageGb ?? 0.0;
+      const ramUsagePct =
+        latestMetric?.memoryUsagePercent ??
+        (ramTotalGb > 0 ? Math.round((ramUsageGb / ramTotalGb) * 100) : 0);
+
+      const storageTotalGb = server.totalDiskGB || 1000.0;
+      const storageUsageGb =
+        latestMetric?.usedDiskGB ?? server.storageUsageGb ?? 0.0;
+      const storageUsagePct =
+        latestMetric?.diskUsagePercent ??
+        (storageTotalGb > 0
+          ? Math.round((storageUsageGb / storageTotalGb) * 100)
+          : 0);
 
       return {
         id: server.id,
         name: server.name,
         hostname: server.hostname,
         ipAddress: server.ipAddress,
-        status: server.status,
+        provider: server.providerType || 'HESTIA',
+        location: server.location || 'Unknown',
+        status: server.status === 'ACTIVE' ? 'ONLINE' : server.status,
         allocationEnabled: server.allocationEnabled,
         accountsCount,
         accountsLimit,
         accountsAvailable,
         utilizationPct,
-        cpuLoadPct: server.cpuUsagePct,
-        ramUsageGb: server.ramUsageGb,
-        ramTotalGb: 64,
-        ramUsagePct: Math.round((server.ramUsageGb / 64) * 100),
-        storageUsageGb: server.storageUsageGb,
-        storageTotalGb: 1000,
-        storageUsagePct: Math.round((server.storageUsageGb / 1000) * 100),
+        cpuCores,
+        cpuLoadPct,
+        ramUsageGb,
+        ramTotalGb,
+        ramUsagePct,
+        storageUsageGb,
+        storageTotalGb,
+        storageUsagePct,
       };
     });
 
-    const totalCapacityAccounts = clusterNodes.reduce((sum, n) => sum + n.accountsLimit, 0);
-    const totalAllocatedAccounts = clusterNodes.reduce((sum, n) => sum + n.accountsCount, 0);
+    const totalCapacityAccounts = clusterNodes.reduce(
+      (sum, n) => sum + n.accountsLimit,
+      0,
+    );
+    const totalAllocatedAccounts = clusterNodes.reduce(
+      (sum, n) => sum + n.accountsCount,
+      0,
+    );
     const overallNodeUtilizationPct =
       totalCapacityAccounts > 0
         ? Math.round((totalAllocatedAccounts / totalCapacityAccounts) * 100)
@@ -658,7 +734,9 @@ export class AdminService {
 
   async createStaff(dto: CreateStaffDto) {
     if (dto.role === Role.CUSTOMER) {
-      throw new BadRequestException('Cannot assign CUSTOMER role through staff provisioning');
+      throw new BadRequestException(
+        'Cannot assign CUSTOMER role through staff provisioning',
+      );
     }
     const existing = await this.prisma.user.findUnique({
       where: { email: dto.email.trim().toLowerCase() },
