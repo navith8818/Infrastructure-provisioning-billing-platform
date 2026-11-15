@@ -42,6 +42,7 @@ services:
       target: dev
     container_name: salad_api
     restart: unless-stopped
+    command: sh -c "pnpm exec prisma generate && pnpm exec prisma db push --skip-generate && pnpm run dev"
     env_file:
       - ./apps/api/.env
     environment:
