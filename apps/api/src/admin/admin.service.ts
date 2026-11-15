@@ -117,6 +117,12 @@ export class AdminService {
       // Infrastructure Nodes for Capacity Chart
       this.prisma.hostingServer.findMany({
         orderBy: { name: 'asc' },
+        include: {
+          metrics: {
+            orderBy: { recordedAt: 'desc' },
+            take: 1,
+          },
+        },
       }),
 
       // Hosting Plans for Distribution Chart
@@ -124,7 +130,7 @@ export class AdminService {
 
       // Hosting Services with Plan references
       this.prisma.hostingService.findMany({
-        select: { id: true, planId: true, status: true },
+        select: { id: true, planId: true, status: true, userId: true },
       }),
 
       // 365 Days of Orders for Multi-Range Velocity (7D / 30D / 90D / YTD)
@@ -485,22 +491,24 @@ export class AdminService {
     ];
 
     const packageTiers = allHostingPlans.map((plan, idx) => {
-      const count = allServices.filter(
+      const matchingServices = allServices.filter(
         (s) => s.planId === plan.id && s.status === 'ACTIVE',
-      ).length;
+      );
+      const count = matchingServices.length;
+      const customerCount = new Set(matchingServices.map((s) => s.userId)).size;
       const price = Number(plan.monthlyPrice);
       const mrr = count * price;
       const sharePct =
         totalActiveAccounts > 0
           ? Math.round((count / totalActiveAccounts) * 100)
           : 0;
-
       return {
         id: plan.id,
         name: plan.name,
         whmPackage: plan.whmPackage,
         monthlyPrice: price,
         activeServicesCount: count,
+        customerCount, 
         mrr,
         sharePct,
         color: colorPalette[idx % colorPalette.length],
