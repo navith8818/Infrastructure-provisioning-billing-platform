@@ -19,7 +19,7 @@ export interface NodeCapacityMetric {
   hostname: string;
   provider: string;
   location: string;
-  status: "ONLINE" | "MAINTENANCE" | "DEGRADED" | "OFFLINE";
+  status: 'ACTIVE' | 'MAINTENANCE' | 'DISABLED' | 'OFFLINE';
   allocationEnabled: boolean;
   accountsCount: number;
   accountsLimit: number;
@@ -68,116 +68,8 @@ export const ClusterCapacityChart: React.FC<ClusterCapacityChartProps> = ({
   const [expandedNodeId, setExpandedNodeId] = useState<string | null>("node-1");
   const [showAllNodes, setShowAllNodes] = useState(false);
 
-  const defaultNodes: NodeCapacityMetric[] = [
-    {
-      id: "node-1",
-      name: "London UK-03",
-      hostname: "node-uk-3.serversalad.com",
-      provider: "WHM_CPANEL",
-      location: "London",
-      status: "ONLINE",
-      allocationEnabled: false,
-      accountsCount: 238,
-      accountsLimit: 250,
-      accountsAvailable: 12,
-      utilizationPct: 95,
-      cpuLoadPct: 84,
-      cpuCores: 16,
-      ramUsageGb: 55,
-      ramTotalGb: 64,
-      ramUsagePct: 86,
-      storageUsageGb: 880,
-      storageTotalGb: 1000,
-      storageUsagePct: 88,
-    },
-    {
-      id: "node-2",
-      name: "London UK-01",
-      hostname: "node-uk-1.serversalad.com",
-      provider: "WHM_CPANEL",
-      location: "London",
-      status: "ONLINE",
-      allocationEnabled: false,
-      accountsCount: 192,
-      accountsLimit: 250,
-      accountsAvailable: 58,
-      utilizationPct: 77,
-      cpuLoadPct: 42,
-      cpuCores: 16,
-      ramUsageGb: 32,
-      ramTotalGb: 64,
-      ramUsagePct: 50,
-      storageUsageGb: 460,
-      storageTotalGb: 1000,
-      storageUsagePct: 46,
-    },
-    {
-      id: "node-3",
-      name: "Frankfurt KVM-01",
-      hostname: "kvm-de-1.serversalad.com",
-      provider: "PROXMOX_KVM",
-      location: "Frankfurt",
-      status: "ONLINE",
-      allocationEnabled: true,
-      accountsCount: 36,
-      accountsLimit: 60,
-      accountsAvailable: 24,
-      utilizationPct: 60,
-      cpuLoadPct: 35,
-      cpuCores: 24,
-      ramUsageGb: 48,
-      ramTotalGb: 128,
-      ramUsagePct: 38,
-      storageUsageGb: 600,
-      storageTotalGb: 2000,
-      storageUsagePct: 30,
-    },
-    {
-      id: "node-4",
-      name: "Virginia US-01",
-      hostname: "node-us-1.serversalad.com",
-      provider: "WHM_CPANEL",
-      location: "Virginia",
-      status: "ONLINE",
-      allocationEnabled: true,
-      accountsCount: 96,
-      accountsLimit: 200,
-      accountsAvailable: 104,
-      utilizationPct: 48,
-      cpuLoadPct: 28,
-      cpuCores: 16,
-      ramUsageGb: 24,
-      ramTotalGb: 64,
-      ramUsagePct: 38,
-      storageUsageGb: 350,
-      storageTotalGb: 1000,
-      storageUsagePct: 35,
-    },
-    {
-      id: "node-5",
-      name: "Virginia US-02 (Maint)",
-      hostname: "node-us-2.serversalad.com",
-      provider: "WHM_CPANEL",
-      location: "Virginia",
-      status: "MAINTENANCE",
-      allocationEnabled: false,
-      accountsCount: 0,
-      accountsLimit: 150,
-      accountsAvailable: 150,
-      utilizationPct: 0,
-      cpuLoadPct: 5,
-      cpuCores: 16,
-      ramUsageGb: 8,
-      ramTotalGb: 64,
-      ramUsagePct: 12,
-      storageUsageGb: 50,
-      storageTotalGb: 1000,
-      storageUsagePct: 5,
-    },
-  ];
 
-  const rawNodes =
-    data?.nodes && data.nodes.length > 0 ? data.nodes : defaultNodes;
+    const rawNodes = data?.nodes || [];
 
   let filtered = rawNodes.filter((n) => {
     if (filterProvider !== "ALL" && n.provider !== filterProvider) return false;
@@ -540,31 +432,53 @@ export const ClusterCapacityChart: React.FC<ClusterCapacityChartProps> = ({
         </div>
       </div>
 
-      {/* Node Rows List */}
+            {/* Node Rows List */}
       <div className="space-y-3.5">
-        {filtered.slice(0, 3).map((node) => renderNodeCard(node))}
-
-        {showAllNodes && filtered.slice(3).map((node) => renderNodeCard(node))}
-
-        {filtered.length > 3 && (
-          <div className="pt-1 flex justify-start">
-            <button
-              type="button"
-              onClick={() => setShowAllNodes((prev) => !prev)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-gray-700 bg-gray-50 hover:bg-gray-100 hover:text-gray-900 border border-gray-200/80 transition-all cursor-pointer shadow-2xs"
-            >
-              <span>
-                {showAllNodes
-                  ? "Show Less Nodes"
-                  : `Show More Nodes (${filtered.length - 3} more)`}
-              </span>
-              {showAllNodes ? (
-                <ChevronUp size={14} className="text-gray-500" />
-              ) : (
-                <ChevronDown size={14} className="text-gray-500" />
-              )}
-            </button>
+        {filtered.length === 0 ? (
+          <div className="p-8 text-center text-gray-400 text-xs">
+            No infrastructure nodes found in the database.
           </div>
+        ) : (
+          <>
+            {/* 1. Initial 4 Primary Servers */}
+            {filtered.slice(0, 3).map((node) => renderNodeCard(node))}
+
+            {/* 2. Hidden Servers with Smooth Expand/Collapse Animation */}
+            <div
+              className={`grid transition-all duration-300 ease-in-out ${
+                showAllNodes
+                  ? 'grid-rows-[1fr] opacity-100 mt-3.5'
+                  : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+              }`}
+            >
+              <div className="overflow-hidden space-y-3.5">
+                {filtered.slice(3).map((node) => renderNodeCard(node))}
+              </div>
+            </div>
+
+            {/* 3. Animated Expand / Collapse Button */}
+            {filtered.length > 3 && (
+              <div className="pt-1 flex justify-start">
+                <button
+                  type="button"
+                  onClick={() => setShowAllNodes((prev) => !prev)}
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-gray-700 bg-gray-50 hover:bg-gray-100 hover:text-gray-900 border border-gray-200/80 transition-all duration-200 cursor-pointer shadow-2xs active:scale-95"
+                >
+                  <span>
+                    {showAllNodes
+                      ? 'Show Less Nodes'
+                      : `Show More Nodes (${filtered.length - 3} more)`}
+                  </span>
+                  <ChevronDown
+                    size={14}
+                    className={`text-gray-500 transition-transform duration-300 ${
+                      showAllNodes ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
 

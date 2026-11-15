@@ -1,11 +1,11 @@
 // apps/admin-portal/src/components/charts/ProvisioningThroughputChart.tsx
-'use client';
+"use client";
 
-import React, { useState, useRef, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { Clock, RefreshCw, AlertTriangle } from 'lucide-react';
-import { AdminModal } from '../ui/AdminModal';
-import { AdminButton } from '../ui/AdminButton';
+import React, { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { Clock, RefreshCw, AlertTriangle } from "lucide-react";
+import { AdminModal } from "../ui/AdminModal";
+import { AdminButton } from "../ui/AdminButton";
 
 export interface ProvisioningDayPoint {
   date: string;
@@ -32,11 +32,9 @@ interface ProvisioningThroughputChartProps {
   onRetryJob?: (jobId: string) => Promise<void>;
 }
 
-export const ProvisioningThroughputChart: React.FC<ProvisioningThroughputChartProps> = ({
-  data,
-  failingJob,
-  onRetryJob,
-}) => {
+export const ProvisioningThroughputChart: React.FC<
+  ProvisioningThroughputChartProps
+> = ({ data, failingJob, onRetryJob }) => {
   const router = useRouter();
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [selectedFailedJob, setSelectedFailedJob] = useState<any | null>(null);
@@ -48,7 +46,7 @@ export const ProvisioningThroughputChart: React.FC<ProvisioningThroughputChartPr
     failed: true,
   });
 
-  const toggleSeries = (key: 'succeeded' | 'queuedRetrying' | 'failed') => {
+  const toggleSeries = (key: "succeeded" | "queuedRetrying" | "failed") => {
     setVisibleSeries((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
@@ -58,7 +56,8 @@ export const ProvisioningThroughputChart: React.FC<ProvisioningThroughputChartPr
   useEffect(() => {
     if (!chartWrapperRef.current) return;
     const updateWidth = () => {
-      if (chartWrapperRef.current) setChartWidth(chartWrapperRef.current.clientWidth);
+      if (chartWrapperRef.current)
+        setChartWidth(chartWrapperRef.current.clientWidth);
     };
     updateWidth();
     const ro = new ResizeObserver(updateWidth);
@@ -66,27 +65,11 @@ export const ProvisioningThroughputChart: React.FC<ProvisioningThroughputChartPr
     return () => ro.disconnect();
   }, []);
 
-  const defaultPoints: ProvisioningDayPoint[] = [
-    { date: '2026-10-18', label: 'Oct 18', succeeded: 16, queued: 1, retrying: 0, failed: 0, total: 17, medianDurationSec: 32 },
-    { date: '2026-10-19', label: 'Oct 19', succeeded: 22, queued: 1, retrying: 0, failed: 0, total: 23, medianDurationSec: 34 },
-    { date: '2026-10-20', label: 'Oct 20', succeeded: 14, queued: 2, retrying: 0, failed: 0, total: 16, medianDurationSec: 31 },
-    { date: '2026-10-21', label: 'Oct 21', succeeded: 19, queued: 0, retrying: 0, failed: 0, total: 19, medianDurationSec: 29 },
-    { date: '2026-10-22', label: 'Oct 22', succeeded: 12, queued: 1, retrying: 0, failed: 0, total: 13, medianDurationSec: 36 },
-    { date: '2026-10-23', label: 'Oct 23', succeeded: 25, queued: 2, retrying: 1, failed: 2, total: 30, medianDurationSec: 42 },
-    { date: '2026-10-24', label: 'Oct 24', succeeded: 18, queued: 1, retrying: 0, failed: 0, total: 19, medianDurationSec: 33 },
-    { date: '2026-10-25', label: 'Oct 25', succeeded: 15, queued: 2, retrying: 0, failed: 0, total: 17, medianDurationSec: 35 },
-    { date: '2026-10-26', label: 'Oct 26', succeeded: 14, queued: 1, retrying: 0, failed: 0, total: 15, medianDurationSec: 30 },
-    { date: '2026-10-27', label: 'Oct 27', succeeded: 11, queued: 2, retrying: 0, failed: 1, total: 14, medianDurationSec: 38 },
-    { date: '2026-10-28', label: 'Oct 28', succeeded: 20, queued: 0, retrying: 0, failed: 0, total: 20, medianDurationSec: 28 },
-    { date: '2026-10-29', label: 'Oct 29', succeeded: 17, queued: 2, retrying: 0, failed: 0, total: 19, medianDurationSec: 34 },
-    { date: '2026-10-30', label: 'Oct 30', succeeded: 23, queued: 1, retrying: 1, failed: 1, total: 26, medianDurationSec: 33.5 },
-  ];
-
-  const points = data?.points && data.points.length > 0 ? data.points : defaultPoints;
-  const successRatePct = data?.successRatePct ?? 89;
-  const succeededJobs = data?.succeededJobs ?? 226;
-  const totalJobs = data?.totalJobs ?? 254;
-  const medianSpeed = data?.medianDurationSec ?? 33.5;
+  const points = data?.points || [];
+  const successRatePct = data?.successRatePct ?? 100;
+  const succeededJobs = data?.succeededJobs ?? 0;
+  const totalJobs = data?.totalJobs ?? 0;
+  const medianSpeed = data?.medianDurationSec ?? 0;
 
   const width = Math.max(chartWidth, 360);
   const height = 210;
@@ -120,9 +103,11 @@ export const ProvisioningThroughputChart: React.FC<ProvisioningThroughputChartPr
         {/* Legend with interactive click */}
         <div className="flex items-center gap-3 text-xs shrink-0">
           <button
-            onClick={() => toggleSeries('succeeded')}
+            onClick={() => toggleSeries("succeeded")}
             className={`flex items-center gap-1.5 transition-opacity cursor-pointer ${
-              visibleSeries.succeeded ? 'opacity-100 font-semibold' : 'opacity-35 line-through'
+              visibleSeries.succeeded
+                ? "opacity-100 font-semibold"
+                : "opacity-35 line-through"
             }`}
           >
             <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" />
@@ -130,9 +115,11 @@ export const ProvisioningThroughputChart: React.FC<ProvisioningThroughputChartPr
           </button>
 
           <button
-            onClick={() => toggleSeries('queuedRetrying')}
+            onClick={() => toggleSeries("queuedRetrying")}
             className={`flex items-center gap-1.5 transition-opacity cursor-pointer ${
-              visibleSeries.queuedRetrying ? 'opacity-100 font-semibold' : 'opacity-35 line-through'
+              visibleSeries.queuedRetrying
+                ? "opacity-100 font-semibold"
+                : "opacity-35 line-through"
             }`}
           >
             <span className="w-2.5 h-2.5 rounded-xs bg-amber-400" />
@@ -140,9 +127,11 @@ export const ProvisioningThroughputChart: React.FC<ProvisioningThroughputChartPr
           </button>
 
           <button
-            onClick={() => toggleSeries('failed')}
+            onClick={() => toggleSeries("failed")}
             className={`flex items-center gap-1.5 transition-opacity cursor-pointer ${
-              visibleSeries.failed ? 'opacity-100 font-semibold' : 'opacity-35 line-through'
+              visibleSeries.failed
+                ? "opacity-100 font-semibold"
+                : "opacity-35 line-through"
             }`}
           >
             <span className="w-2.5 h-2.5 rounded-xs bg-rose-500" />
@@ -165,13 +154,19 @@ export const ProvisioningThroughputChart: React.FC<ProvisioningThroughputChartPr
         <div className="flex items-center gap-1 text-gray-500 font-mono text-[11px]">
           <Clock size={12} className="text-gray-400" />
           <span>
-            Median Speed: <strong className="text-gray-900 font-bold font-mono">{medianSpeed}s</strong>
+            Median Speed:{" "}
+            <strong className="text-gray-900 font-bold font-mono">
+              {medianSpeed}s
+            </strong>
           </span>
         </div>
       </div>
 
       {/* Stacked Column Chart Viewport */}
-      <div ref={chartWrapperRef} className="relative w-full mt-2 flex-1 flex flex-col justify-end">
+      <div
+        ref={chartWrapperRef}
+        className="relative w-full mt-2 flex-1 flex flex-col justify-end"
+      >
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="w-full h-48 sm:h-52 select-none overflow-hidden"
@@ -206,11 +201,18 @@ export const ProvisioningThroughputChart: React.FC<ProvisioningThroughputChartPr
 
           {/* Stacked Columns */}
           {points.map((p, idx) => {
-            const colWidth = Math.max(10, Math.min(22, (plotW / points.length) * 0.65));
-            const x = padding.left + (idx / Math.max(1, points.length - 1)) * (plotW - colWidth);
+            const colWidth = Math.max(
+              10,
+              Math.min(22, (plotW / points.length) * 0.65),
+            );
+            const x =
+              padding.left +
+              (idx / Math.max(1, points.length - 1)) * (plotW - colWidth);
 
             const succCount = visibleSeries.succeeded ? p.succeeded : 0;
-            const queueCount = visibleSeries.queuedRetrying ? p.queued + p.retrying : 0;
+            const queueCount = visibleSeries.queuedRetrying
+              ? p.queued + p.retrying
+              : 0;
             const failCount = visibleSeries.failed ? p.failed : 0;
 
             const succH = (succCount / maxJobs) * plotH;
@@ -228,8 +230,9 @@ export const ProvisioningThroughputChart: React.FC<ProvisioningThroughputChartPr
                 className="cursor-pointer transition-all duration-150"
                 onMouseEnter={() => setHoveredIndex(idx)}
                 onClick={() => {
-                  if (p.failed > 0 && failingJob) setSelectedFailedJob(failingJob);
-                  else router.push('/provisioning');
+                  if (p.failed > 0 && failingJob)
+                    setSelectedFailedJob(failingJob);
+                  else router.push("/provisioning");
                 }}
               >
                 {succH > 0 && (

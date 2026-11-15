@@ -508,7 +508,7 @@ export class AdminService {
         whmPackage: plan.whmPackage,
         monthlyPrice: price,
         activeServicesCount: count,
-        customerCount, 
+        customerCount,
         mrr,
         sharePct,
         color: colorPalette[idx % colorPalette.length],
@@ -555,7 +555,7 @@ export class AdminService {
         ipAddress: server.ipAddress,
         provider: server.providerType || 'HESTIA',
         location: server.location || 'Unknown',
-        status: server.status === 'ACTIVE' ? 'ONLINE' : server.status,
+        status: server.status,
         allocationEnabled: server.allocationEnabled,
         accountsCount,
         accountsLimit,
@@ -590,11 +590,14 @@ export class AdminService {
       ...(failingJob
         ? [
             {
-              id: 'act-prov-fail',
+              id: `act-prov-${failingJob.id}`,
               action: 'PROVISIONING_FAILED',
               details: `Automated creation failed for domain ${failingJob.serviceDomain}: ${failingJob.errorMessage}`,
               actor: 'System Daemon',
-              timestamp: 'Just now',
+              timestamp: new Date(failingJob.updatedAt).toLocaleTimeString(
+                'en-US',
+                { hour: '2-digit', minute: '2-digit' },
+              ),
             },
           ]
         : []),
@@ -603,14 +606,20 @@ export class AdminService {
         action: 'ORDER_PLACED',
         details: `Order ${o.orderNumber} initiated by ${o.user.firstName} ${o.user.lastName} for LKR ${Number(o.total).toFixed(2)}`,
         actor: `${o.user.firstName} ${o.user.lastName}`,
-        timestamp: '15m ago',
+        timestamp: new Date(o.createdAt).toLocaleTimeString('en-US', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
       })),
       ...recentInvoices.slice(0, 1).map((inv) => ({
         id: `act-inv-${inv.id}`,
         action: inv.status === 'PAID' ? 'INVOICE_SETTLED' : 'INVOICE_GENERATED',
         details: `Invoice for ${inv.customer.firstName} ${inv.customer.lastName} (LKR ${Number(inv.amount).toFixed(2)}) is ${inv.status}`,
         actor: 'Billing Engine',
-        timestamp: '1h ago',
+        timestamp: new Date(inv.createdAt).toLocaleTimeString('en-US', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
       })),
     ];
 
@@ -668,6 +677,7 @@ export class AdminService {
           id: o.id,
           orderNumber: o.orderNumber,
           customerName: `${o.user.firstName} ${o.user.lastName}`,
+          customerEmail: o.user.email,
           total: Number(o.total),
           status: o.status,
           createdAt: o.createdAt,
