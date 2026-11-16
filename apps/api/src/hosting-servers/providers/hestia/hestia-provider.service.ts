@@ -32,12 +32,14 @@ export class HestiaProviderService {
     }
 
     try {
+      
       const endpoint = apiEndpoint.endsWith('/')
         ? `${apiEndpoint}api/`
         : `${apiEndpoint}/api/`;
 
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 8000); // 8-second timeout
+      
 
       const formData = new URLSearchParams();
       formData.append('hash', `${accessKey}:${secretKey}`);
@@ -50,10 +52,12 @@ export class HestiaProviderService {
         body: formData.toString(),
         signal: controller.signal,
       });
+      
 
       clearTimeout(timeoutId);
 
       if (!response.ok) {
+        
         return {
           success: false,
           message: `HestiaCP API returned status ${response.status}: ${response.statusText}`,
@@ -67,6 +71,7 @@ export class HestiaProviderService {
         panelVersion: '1.8.x',
       };
     } catch (err: any) {
+      
       this.logger.error(`HestiaCP connection test failed: ${err.message}`);
       return {
         success: false,

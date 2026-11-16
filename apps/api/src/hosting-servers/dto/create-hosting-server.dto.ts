@@ -45,7 +45,7 @@ export class CreateHostingServerDto {
   serverType: ServerType;
 
   @IsOptional()
-  @IsUrl()
+  @IsString()
   panelUrl?: string;
 
   @IsOptional()

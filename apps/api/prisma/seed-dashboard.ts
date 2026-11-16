@@ -71,13 +71,13 @@ async function main() {
     const user = createdCustomers[i % createdCustomers.length];
     const plan = plans[i % plans.length];
     await prisma.hostingService.upsert({
-      where: { cpanelUsername: `saladusr${i}` },
+      where: { accountUsername: `saladusr${i}` },
       update: { planId: plan.id },
       create: {
         userId: user.id,
         planId: plan.id,
         domain: `clientproject${i}.lk`,
-        cpanelUsername: `saladusr${i}`,
+        accountUsername: `saladusr${i}`,
         status: ServiceStatus.ACTIVE,
       },
     });

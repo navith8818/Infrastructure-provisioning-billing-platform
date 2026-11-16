@@ -72,18 +72,18 @@ model HostingPlan {
 }
 
 model HostingService {
-  id             String         @id @default(uuid())
-  userId         String
-  planId         String
-  serverId       String?        // Link to HostingServer
-  server         HostingServer? @relation(fields: [serverId], references: [id], onDelete: SetNull)
-  domain         String
-  cpanelUsername String         @unique
-  status         ServiceStatus  @default(PENDING)
-  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  plan           HostingPlan    @relation(fields: [planId], references: [id])
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  id              String         @id @default(uuid())
+  userId          String
+  planId          String
+  serverId        String?
+  server          HostingServer? @relation(fields: [serverId], references: [id], onDelete: SetNull)
+  domain          String
+  accountUsername String         @unique
+  status          ServiceStatus  @default(PENDING)
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan            HostingPlan    @relation(fields: [planId], references: [id])
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 }
 
 model Invoice {
