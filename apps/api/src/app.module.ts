@@ -1,3 +1,4 @@
+// apps/api/src/app.module.ts
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
@@ -9,33 +10,29 @@ import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { HostingServersModule } from './hosting-servers/hosting-servers.module.js';
+import { HostingModule } from './hosting/hosting.module.js'; // <-- HostingModule එකතු කරන ලදි
 
 @Module({
   imports: [
-    // Load .env file and make ConfigService available everywhere
     ConfigModule.forRoot({
       isGlobal: true,
-      
     }),
-    // Rate limiting — 60 requests per 60 seconds per IP (global)
-    ThrottlerModule.forRoot({
-      throttlers: [
-        {
-          ttl: 60000,   // 60 seconds window
-          limit: 60,    // max 60 requests per window
-        },
-      ],
-    }),
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60000,
+        limit: 60,
+      },
+    ]),
     PrismaModule, 
     AuthModule,
     CatalogModule,
     AdminModule,
     HostingServersModule,
+    HostingModule, // <-- HostingModule එකතු කරන ලදි
   ],
   controllers: [AppController],
   providers: [
     AppService,
-    // Apply rate limiting globally to ALL routes
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
