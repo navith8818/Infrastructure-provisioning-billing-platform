@@ -26,8 +26,8 @@ const DEFAULT_PLAN: HostingPlan = {
   productId: 'srv-salad-hosting-tier1',
   startedAt: 'Jan 15, 2026',
   updatedAt: 'Feb 15, 2026',
-  renewalDate: 'Jan 15, 2027',
-  renewalPrice: 14.99,
+  renewalDate: 'Nov 15, 2026',
+  renewalPrice: 9.99,
   billingCycle: 'monthly',
   autoRenew: true,
   storageUsedGb: 8.4,
@@ -74,7 +74,7 @@ const DEFAULT_WEBSITES: Website[] = [
     appVersion: '6.9',
     phpVersion: '8.3',
     documentRoot: '/home/freshkitchen/web/freshkitchen.io/public_html',
-    storageUsedMb: 3300,
+    storageUsedMb: 3380,
     databaseCount: 1,
     emailCount: 2,
     createdAt: 'Dec 23, 2025, 11:53 AM',
@@ -101,18 +101,15 @@ const DEFAULT_WEBSITES: Website[] = [
 export const HostingDashboard: React.FC = () => {
   const { toast } = useToast();
 
-  // Primary state
   const [plan, setPlan] = useState<HostingPlan>(DEFAULT_PLAN);
   const [websites, setWebsites] = useState<Website[]>(DEFAULT_WEBSITES);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Modal & Drawer visibility
   const [isManageDrawerOpen, setIsManageDrawerOpen] = useState(false);
   const [isAddWebsiteOpen, setIsAddWebsiteOpen] = useState(false);
   const [detailsWebsite, setDetailsWebsite] = useState<Website | null>(null);
   const [websiteToDelete, setWebsiteToDelete] = useState<Website | null>(null);
 
-  // Load telemetry from NestJS live backend
   const loadOverview = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -120,9 +117,20 @@ export const HostingDashboard: React.FC = () => {
       const payload = res?.data || res;
       if (payload?.plan) {
         const rawPlan = payload.plan;
+        
+        let formattedDate = rawPlan.renewalDate;
+        if (formattedDate && formattedDate.includes('T')) {
+          formattedDate = new Date(formattedDate).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          });
+        }
+
         setPlan((prev) => ({
           ...prev,
           ...rawPlan,
+          renewalDate: formattedDate || prev.renewalDate,
           status:
             rawPlan.status?.toLowerCase() === 'active'
               ? 'active'
@@ -141,6 +149,15 @@ export const HostingDashboard: React.FC = () => {
             `/home/${payload.plan?.hestiaUsername || 'freshkitchen'}/web/${w.domain}/public_html`,
           sslIssuer: w.sslIssuer || "Let's Encrypt Authority X3",
           sslExpiresInDays: w.sslExpiresInDays ?? 74,
+          createdAt: w.createdAt && w.createdAt.includes('T')
+            ? new Date(w.createdAt).toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+            : w.createdAt || 'Dec 23, 2025, 11:53 AM',
         }));
         setWebsites(normalized);
       }
@@ -182,8 +199,8 @@ export const HostingDashboard: React.FC = () => {
 
   return (
     <div className="h-full flex-1 min-h-0 flex flex-col bg-[#f8f9fa] text-gray-900 overflow-hidden">
-      {/* Top Subheader: Breadcrumb, Title & Refresh/New Action Buttons */}
-      <section className="shrink-0 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-3 pb-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Top Subheader: Uses Full Width like Reference */}
+      <section className="shrink-0 w-full px-4 sm:px-6 lg:px-8 pt-3 pb-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-1.5 text-[11px] text-gray-400 font-medium mb-0.5">
             <span>Customer Portal</span>
@@ -198,7 +215,6 @@ export const HostingDashboard: React.FC = () => {
           </p>
         </div>
 
-        {/* Quick Actions Header: Primary Action Button + telemetry refresh */}
         <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
           <button
             type="button"
@@ -221,9 +237,9 @@ export const HostingDashboard: React.FC = () => {
         </div>
       </section>
 
-      {/* The Single Section Unified Body: Fills Remaining Viewport */}
-      <main className="flex-1 min-h-0 max-w-6xl w-full mx-auto px-4 sm:px-6 pb-2 flex flex-col gap-3 overflow-hidden">
-        {/* Upper Part of Single Section: Hosting Overview & Metrics */}
+      {/* Main Container: Full Width px-4 sm:px-6 lg:px-8 */}
+      <main className="flex-1 min-h-0 w-full px-4 sm:px-6 lg:px-8 pb-2 flex flex-col gap-3 overflow-hidden">
+        {/* Upper Card: Hosting Overview & Metrics */}
         <HostingOverview
           plan={plan}
           onOpenManageDrawer={() => setIsManageDrawerOpen(true)}
@@ -231,7 +247,7 @@ export const HostingDashboard: React.FC = () => {
           onRefresh={handleRefresh}
         />
 
-        {/* Lower Part of Single Section: Linked Websites & Domains Manager */}
+        {/* Lower Card: Linked Websites & Domains Manager */}
         <WebsiteList
           websites={websites}
           plan={plan}
@@ -243,8 +259,8 @@ export const HostingDashboard: React.FC = () => {
       </main>
 
       {/* Pinned Bottom Status Bar */}
-      <footer className="shrink-0 border-t border-gray-200/80 bg-white/70 backdrop-blur-xs py-2 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto flex items-center justify-between text-[11px] text-gray-500">
+      <footer className="shrink-0 border-t border-gray-200/80 bg-white/70 backdrop-blur-xs py-2 px-4 sm:px-6 lg:px-8">
+        <div className="w-full flex items-center justify-between text-[11px] text-gray-500">
           <div className="flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
             <span>Server Salad Cloud Infrastructure • Cluster EU-Central (London & Frankfurt)</span>
@@ -265,7 +281,7 @@ export const HostingDashboard: React.FC = () => {
         </div>
       </footer>
 
-      {/* Left-Side Slide-Over Management Drawer */}
+      {/* Slide-Over Drawer */}
       <HostingManagementDrawer
         isOpen={isManageDrawerOpen}
         onClose={() => setIsManageDrawerOpen(false)}
@@ -281,14 +297,14 @@ export const HostingDashboard: React.FC = () => {
         onWebsiteAdded={handleWebsiteAdded}
       />
 
-      {/* Website Details Modal */}
+      {/* Details Dialog */}
       <WebsiteDetailsDialog
         website={detailsWebsite}
         plan={plan}
         onClose={() => setDetailsWebsite(null)}
       />
 
-      {/* Delete Confirmation Modal */}
+      {/* Delete Confirmation Dialog */}
       <DeleteConfirmDialog
         website={websiteToDelete}
         isOpen={!!websiteToDelete}

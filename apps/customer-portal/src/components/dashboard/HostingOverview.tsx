@@ -1,4 +1,3 @@
-// apps/customer-portal/src/components/dashboard/HostingOverview.tsx
 'use client';
 
 import React, { useState } from 'react';
@@ -8,8 +7,6 @@ import {
   ExternalLink,
   Plus,
   Server,
-  Copy,
-  Check,
   RefreshCw,
   SlidersHorizontal,
   Calendar,
@@ -17,7 +14,7 @@ import {
 } from 'lucide-react';
 import { HostingPlan } from '@/types/hosting';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { HostingMetrics } from '@/components/dashboard/HostingMetrics';
+import { HostingMetrics } from './HostingMetrics';
 import { useToast } from '@/components/ui/Toast';
 
 interface HostingOverviewProps {
@@ -34,20 +31,12 @@ export const HostingOverview: React.FC<HostingOverviewProps> = ({
   onRefresh,
 }) => {
   const { toast } = useToast();
-  const [copiedIp, setCopiedIp] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-
-  const handleCopyIp = () => {
-    navigator.clipboard.writeText(plan.serverIp);
-    setCopiedIp(true);
-    toast('Copied to clipboard', `Server IP ${plan.serverIp} copied.`, 'success');
-    setTimeout(() => setCopiedIp(false), 2000);
-  };
 
   const handleOpenHestiaSso = () => {
     toast(
       'HestiaCP Single Sign-On',
-      `Opening secure control panel session for ${plan.hestiaUsername}... (Mock simulation)`,
+      `Opening secure control panel session for ${plan.hestiaUsername}...`,
       'info'
     );
     window.open(`https://${plan.serverHost}:${plan.controlPanelPort}`, '_blank', 'noopener,noreferrer');
@@ -55,9 +44,9 @@ export const HostingOverview: React.FC<HostingOverviewProps> = ({
 
   return (
     <section className="shrink-0 rounded-3xl border border-gray-200/80 bg-white p-5 sm:p-6 shadow-xs">
-      {/* Top Header Row with Structured Middle Columns */}
+      {/* Top Header Row */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4">
-        {/* Left: Server Identity */}
+        {/* Left: Server Identity (Clean: removed IP badge & removed dummy tier pill) */}
         <div className="flex items-start sm:items-center gap-3.5 shrink-0">
           <div className="w-10 h-10 rounded-2xl bg-[#fcf5f1] border border-[#e8702a]/20 flex items-center justify-center text-[#e8702a] shrink-0 shadow-xs">
             <Server className="w-5 h-5 stroke-[2]" />
@@ -69,62 +58,42 @@ export const HostingOverview: React.FC<HostingOverviewProps> = ({
                 {plan.name}
               </span>
               <StatusBadge status={plan.status} />
-              <span className="hidden sm:inline text-xs text-gray-300">•</span>
-              <span className="text-xs text-gray-500 font-mono">{plan.serverIp}</span>
-              <button
-                type="button"
-                onClick={handleCopyIp}
-                title="Copy Server IP"
-                className="text-gray-400 hover:text-gray-700 transition-colors p-0.5 rounded cursor-pointer"
-                aria-label="Copy server IP"
-              >
-                {copiedIp ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-              </button>
             </div>
 
-            <div className="flex items-center gap-2.5 mt-0.5 flex-wrap">
-              <h2 className="text-lg sm:text-xl font-bold text-gray-900 tracking-tight">
+            <div className="flex items-center gap-2.5 mt-0.5">
+              <h2 className="text-lg sm:text-xl font-bold text-gray-900 tracking-normal">
                 {plan.primaryDomain}
               </h2>
-              <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 border border-gray-200">
-                {plan.tier}
-              </span>
             </div>
           </div>
         </div>
 
-        {/* Middle: Server Cluster & Renewal Columns */}
-        <div className="hidden lg:grid grid-cols-2 gap-6 px-6 border-x border-gray-100 flex-1 max-w-xl">
+        {/* Middle: Cluster Host & Renewal Columns (Clean: removed dummy subtitles) */}
+        <div className="hidden lg:grid grid-cols-2 gap-8 px-8 border-x border-gray-100 flex-1">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-0.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
               Cluster Host & Stack
             </span>
             <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-800">
               <Cpu className="w-3.5 h-3.5 text-gray-500 shrink-0" />
-              <span className="font-mono truncate">{plan.serverHost}</span>
-            </div>
-            <div className="text-[11px] text-gray-500 mt-0.5 truncate">
-              {plan.webServer} • PHP {plan.phpVersion}
+              <span className="font-mono">{plan.serverHost}</span>
             </div>
           </div>
 
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-0.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
               Renewal Schedule
             </span>
             <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-800">
               <Calendar className="w-3.5 h-3.5 text-[#e8702a] shrink-0" />
               <span>{plan.renewalDate}</span>
             </div>
-            <div className="text-[11px] text-gray-500 mt-0.5">
-              ${plan.renewalPrice.toFixed(2)} USD / {plan.billingCycle === 'annual' ? 'year' : 'month'} • {plan.autoRenew ? 'Auto-Pay Active' : 'Manual Pay'}
-            </div>
           </div>
         </div>
 
-        {/* Right: Action Buttons - Lithos-Hero Pill Style */}
+        {/* Right: Action Buttons */}
         <div className="flex items-center gap-2.5 self-start lg:self-center shrink-0">
-          {/* Manage Button - Triggers Left Side Drawer */}
+          {/* Manage Button */}
           <button
             type="button"
             onClick={onOpenManageDrawer}
@@ -147,7 +116,7 @@ export const HostingOverview: React.FC<HostingOverviewProps> = ({
             <span>Add Website</span>
           </button>
 
-          {/* Plan level 3-dot overflow menu */}
+          {/* 3-dot overflow menu */}
           <div className="relative">
             <button
               type="button"
@@ -190,18 +159,6 @@ export const HostingOverview: React.FC<HostingOverviewProps> = ({
                     <span>Open Plan Settings</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      handleCopyIp();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-4 py-2 text-gray-700 hover:bg-gray-50 hover:text-gray-900 text-left transition-colors cursor-pointer"
-                  >
-                    <Copy className="w-3.5 h-3.5 text-gray-500" />
-                    <span>Copy Server IP ({plan.serverIp})</span>
-                  </button>
-
                   {onRefresh && (
                     <button
                       type="button"
@@ -222,7 +179,7 @@ export const HostingOverview: React.FC<HostingOverviewProps> = ({
         </div>
       </div>
 
-      {/* Metrics Row: 5 Full-Width Columns */}
+      {/* Metrics Row */}
       <HostingMetrics plan={plan} />
     </section>
   );

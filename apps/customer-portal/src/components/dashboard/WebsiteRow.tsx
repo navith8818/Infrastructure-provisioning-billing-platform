@@ -1,11 +1,10 @@
-// apps/customer-portal/src/components/dashboard/WebsiteRow.tsx
 'use client';
 
 import React from 'react';
 import { Globe, Lock, SlidersHorizontal, Server, Database } from 'lucide-react';
 import { Website, HostingPlan } from '@/types/hosting';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { WebsiteActionsMenu } from '@/components/dashboard/WebsiteActionsMenu';
+import { WebsiteActionsMenu } from './WebsiteActionsMenu';
 
 interface WebsiteRowProps {
   website: Website;
@@ -38,7 +37,7 @@ export const WebsiteRow: React.FC<WebsiteRowProps> = ({
 
             {website.isPrimary && (
               <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-gray-200/70 text-gray-700">
-                Primary
+                PRIMARY
               </span>
             )}
           </div>
@@ -59,17 +58,19 @@ export const WebsiteRow: React.FC<WebsiteRowProps> = ({
         </div>
       </div>
 
-      {/* Col 5-7: Application Stack & Runtime */}
+      {/* Col 5-7: Application Stack & Runtime (Clean: removed redundant PHP 8.3 string) */}
       <div className="md:col-span-3 min-w-0 text-xs">
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="font-semibold text-gray-800">
             {website.appType}
           </span>
           {website.appVersion && (
-            <span className="text-gray-400 font-normal">v{website.appVersion}</span>
+            <span className="text-gray-500 font-normal">
+              {website.appVersion.startsWith('v') || website.appVersion.startsWith('(')
+                ? website.appVersion
+                : `v${website.appVersion}`}
+            </span>
           )}
-          <span className="text-gray-300">•</span>
-          <span className="font-mono text-[11px] text-gray-600">PHP {website.phpVersion}</span>
         </div>
         <div className="flex items-center gap-1.5 text-[11px] text-gray-500 mt-0.5 flex-wrap">
           <Database className="w-3 h-3 text-gray-400" />

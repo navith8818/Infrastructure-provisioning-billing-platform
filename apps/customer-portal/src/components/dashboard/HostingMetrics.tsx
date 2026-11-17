@@ -1,6 +1,7 @@
-// apps/customer-portal/src/components/dashboard/HostingMetrics.tsx
+'use client';
+
 import React from 'react';
-import { HardDrive, Globe, Layout, Activity, Layers, ShieldCheck } from 'lucide-react';
+import { HardDrive, Globe, Layout, Activity, Layers } from 'lucide-react';
 import { HostingPlan } from '@/types/hosting';
 import { UsageProgress } from '@/components/ui/UsageProgress';
 
@@ -100,7 +101,7 @@ export const HostingMetrics: React.FC<HostingMetricsProps> = ({ plan }) => {
         </div>
       </div>
 
-      {/* Metric 4: Domains */}
+      {/* Metric 4: Domains (Clean: removed "Auto-provisioned Let's Encrypt") */}
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between text-xs text-gray-500">
           <span className="flex items-center gap-1.5 font-semibold text-gray-700">
@@ -119,36 +120,19 @@ export const HostingMetrics: React.FC<HostingMetricsProps> = ({ plan }) => {
           <span className="inline-block w-2 h-2 rounded-full bg-[#e8702a]"></span>
           <span>Primary: <strong className="text-gray-800">{plan.primaryDomain}</strong></span>
         </div>
-        <div className="text-[11px] text-gray-400">
-          <span>Auto-provisioned Let&apos;s Encrypt</span>
-        </div>
       </div>
 
-      {/* Metric 5: Stack & Websites */}
+      {/* Metric 5: Websites & Stack (Clean: removed HestiaCP badge & removed redundant PHP/SSL/Node subtitles) */}
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between text-xs text-gray-500">
           <span className="flex items-center gap-1.5 font-semibold text-gray-700">
             <Layout className="w-3.5 h-3.5 text-gray-500" />
             Websites & Stack
           </span>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-full">
-            HestiaCP v1.8
-          </span>
         </div>
         <div className="flex items-baseline gap-1.5 text-base sm:text-lg font-bold text-gray-900 font-mono">
           <span>{plan.websiteCount}</span>
           <span className="text-xs font-normal text-gray-500 font-sans">Active Websites</span>
-        </div>
-        <div className="flex items-center gap-2 text-xs text-gray-600 pt-0.5">
-          <span className="font-mono text-[11px] bg-gray-100 px-2 py-0.5 rounded-md font-semibold">
-            PHP {plan.phpVersion || '8.3'}
-          </span>
-          <span className="flex items-center gap-1 text-[11px] text-emerald-700 font-semibold">
-            <ShieldCheck className="w-3.5 h-3.5" /> SSL Active
-          </span>
-        </div>
-        <div className="text-[11px] text-gray-400 truncate">
-          <span>Node: {plan.serverHost}</span>
         </div>
       </div>
     </div>
