@@ -1,3 +1,4 @@
+// apps/customer-portal/src/app/layout.tsx
 import type { Metadata } from 'next';
 import './globals.css';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -17,8 +18,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full antialiased">
-      <body className="h-full overflow-hidden flex flex-row bg-[#f8f9fa] text-[#111827]">
+    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+      <body className="h-full overflow-hidden flex flex-row bg-[#f8f9fa] text-[#111827]" suppressHydrationWarning>
         <ToastProvider>
           <AccountProvider>
             {/* Global Left Side Icon Bar with Hover Expansion */}
