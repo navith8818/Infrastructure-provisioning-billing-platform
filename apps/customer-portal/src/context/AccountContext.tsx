@@ -1,63 +1,28 @@
 // apps/customer-portal/src/context/AccountContext.tsx
 'use client';
 
-import React, { createContext, useContext, useState, useMemo } from 'react';
+import React, { createContext, useContext, useState, useMemo, useEffect } from 'react';
 import { NotificationItem, UserProfile, SSHKey, ActiveSession } from '@/types/account';
+import { fetchCurrentUser } from '@/lib/api';
 
-const DEFAULT_PROFILE: UserProfile = {
-  id: 'usr_alex_jayawardena',
-  name: 'Alex Jayawardena',
-  email: 'alex.j@gmail.com',
-  phone: '+94 77 123 4567',
-  company: 'Fresh Kitchen Media S.A.',
-  role: 'Account Owner',
-  initials: 'AJ',
-  timezone: 'Asia/Colombo (UTC+5:30)',
+const EMPTY_PROFILE: UserProfile = {
+  id: '',
+  name: '',
+  email: '',
+  phone: '',
+  company: '',
+  role: 'Customer',
+  initials: '',
+  timezone: typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC',
   language: 'English (US)',
-  memberSince: 'January 2026',
-  twoFactorEnabled: true,
-  emailDigest: true,
+  memberSince: '',
+  twoFactorEnabled: false,
+  emailDigest: false,
   securityAlerts: true,
   billingAlerts: true,
-  sshKeys: [
-    {
-      id: 'ssh_01',
-      name: 'MacBook Pro M3 (Work)',
-      fingerprint: 'SHA256:7bX9q...K8v3',
-      addedDate: 'Jan 13, 2026',
-    },
-  ],
-  activeSessions: [
-    {
-      id: 'sess_01',
-      device: 'Desktop Mac',
-      browser: 'Chrome 122.0',
-      ip: '198.51.100.42',
-      location: 'Colombo, Sri Lanka',
-      lastActive: 'Just now',
-      isCurrent: true,
-    },
-  ],
+  sshKeys: [],
+  activeSessions: [],
 };
-
-const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: 'notif_01',
-    title: 'Automated Snapshot Complete',
-    description: 'Daily backup snapshot for freshkitchen.io completed successfully (2.1 GB).',
-    timestamp: '15m ago',
-    type: 'backup',
-    read: false,
-  },
-  {
-    id: 'notif_02',
-    title: 'SSL Auto-Renewed',
-    description: "Let's Encrypt Wildcard certificate renewed for craftsalad.dev.",
-    timestamp: '2h ago',
-    type: 'security',
-    read: false,
-  },
-];
 
 interface AccountContextType {
   profile: UserProfile;
@@ -82,8 +47,92 @@ interface AccountContextType {
 const AccountContext = createContext<AccountContextType | undefined>(undefined);
 
 export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [profile, setProfile] = useState<UserProfile>(DEFAULT_PROFILE);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(DEFAULT_NOTIFICATIONS);
+  const [profile, setProfile] = useState<UserProfile>(EMPTY_PROFILE);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+
+  // 1. Fetch real customer profile and real notifications on mount
+  useEffect(() => {
+    async function loadAccountData() {
+      // Fast check from local storage to prevent UI flash
+      if (typeof window !== 'undefined') {
+        const cachedName = localStorage.getItem('ss_user_name');
+        const cachedEmail = localStorage.getItem('ss_user_email');
+        if (cachedName) {
+          const parts = cachedName.trim().split(' ').filter(Boolean);
+          const initials =
+            parts.length > 1
+              ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+              : (parts[0]?.[0] || 'U').toUpperCase();
+
+          setProfile((prev) => ({
+            ...prev,
+            name: cachedName,
+            email: cachedEmail || prev.email,
+            initials,
+          }));
+        }
+
+        // Load real saved notifications if any exist
+        const savedNotifs = localStorage.getItem('ss_user_notifications');
+        if (savedNotifs) {
+          try {
+            setNotifications(JSON.parse(savedNotifs));
+          } catch {
+            // Ignore parse errors
+          }
+        }
+      }
+
+      // Query live authenticated user from backend /auth/me
+      const user = await fetchCurrentUser();
+      if (user) {
+        const fullName =
+          `${user.firstName || ''} ${user.lastName || ''}`.trim() ||
+          user.email.split('@')[0];
+
+        const parts = fullName.split(' ').filter(Boolean);
+        const initials =
+          parts.length > 1
+            ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+            : (parts[0]?.[0] || 'U').toUpperCase();
+
+        const memberSince = user.createdAt
+          ? new Date(user.createdAt).toLocaleDateString('en-US', {
+              month: 'long',
+              year: 'numeric',
+            })
+          : '2026';
+
+        const currentSession: ActiveSession = {
+          id: `sess_${Date.now()}`,
+          device: typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac') ? 'Mac' : 'Desktop / PC',
+          browser: 'Current Browser',
+          ip: 'Client Session',
+          location: 'Active',
+          lastActive: 'Just now',
+          isCurrent: true,
+        };
+
+        setProfile((prev) => ({
+          ...prev,
+          id: user.id,
+          name: fullName,
+          email: user.email,
+          initials,
+          memberSince,
+          role: user.role === 'CUSTOMER' ? 'Customer Account' : user.role,
+          activeSessions: [currentSession],
+        }));
+
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('ss_user_name', fullName);
+          localStorage.setItem('ss_user_email', user.email);
+        }
+      }
+    }
+
+    loadAccountData();
+  }, []);
 
   const unreadCount = useMemo(() => {
     return notifications.filter((n) => !n.read).length;
@@ -167,21 +216,40 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const markNotificationAsRead = (id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-    );
+    setNotifications((prev) => {
+      const updated = prev.map((n) => (n.id === id ? { ...n, read: true } : n));
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('ss_user_notifications', JSON.stringify(updated));
+      }
+      return updated;
+    });
   };
 
   const markAllNotificationsAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    setNotifications((prev) => {
+      const updated = prev.map((n) => ({ ...n, read: true }));
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('ss_user_notifications', JSON.stringify(updated));
+      }
+      return updated;
+    });
   };
 
   const deleteNotification = (id: string) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    setNotifications((prev) => {
+      const updated = prev.filter((n) => n.id !== id);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('ss_user_notifications', JSON.stringify(updated));
+      }
+      return updated;
+    });
   };
 
   const clearAllNotifications = () => {
     setNotifications([]);
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('ss_user_notifications');
+    }
   };
 
   const addNotification = (item: Omit<NotificationItem, 'id'>) => {
@@ -189,7 +257,13 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ...item,
       id: `notif_${Date.now()}`,
     };
-    setNotifications((prev) => [newItem, ...prev]);
+    setNotifications((prev) => {
+      const updated = [newItem, ...prev];
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('ss_user_notifications', JSON.stringify(updated));
+      }
+      return updated;
+    });
   };
 
   return (

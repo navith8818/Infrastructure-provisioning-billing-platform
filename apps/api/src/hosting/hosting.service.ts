@@ -1,5 +1,5 @@
 // apps/api/src/hosting/hosting.service.ts
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 @Injectable()
@@ -9,7 +9,7 @@ export class CustomerHostingService {
   async getHostingOverview(customerId: string) {
     let services: any[] = [];
 
-    // 1. Fetch all real hosting services for this customer strictly from Database
+    // 1. Fetch hosting services for this customer using accountUsername
     try {
       services = await this.prisma.hostingService.findMany({
         where: { userId: customerId },
@@ -17,7 +17,7 @@ export class CustomerHostingService {
           id: true,
           userId: true,
           domain: true,
-          cpanelUsername: true,
+          accountUsername: true,
           status: true,
           createdAt: true,
           plan: true,
@@ -25,10 +25,10 @@ export class CustomerHostingService {
         orderBy: { createdAt: 'desc' },
       });
     } catch {
-      // Safe fallback selecting only verified columns from database table
+      // Safe fallback selecting verified columns including accountUsername
       try {
         const rows: any[] = await this.prisma.$queryRaw`
-          SELECT s.id, s.domain, s."cpanelUsername", s.status, s."createdAt",
+          SELECT s.id, s.domain, s."accountUsername", s.status, s."createdAt",
                  p.name as "planName", p."diskLimitMb", p."bwLimitMb", p."monthlyPrice"
           FROM "HostingService" s
           LEFT JOIN "HostingPlan" p ON s."planId" = p.id
@@ -39,7 +39,7 @@ export class CustomerHostingService {
           services = rows.map((r) => ({
             id: r.id,
             domain: r.domain,
-            cpanelUsername: r.cpanelUsername,
+            accountUsername: r.accountUsername,
             status: r.status,
             createdAt: r.createdAt,
             plan: {
@@ -55,16 +55,21 @@ export class CustomerHostingService {
       }
     }
 
-    // 2. Strict Database Check: If no records in DB, throw 404 (NO fake/default data allowed)
+    // 2. If customer has NO hosting service yet, return 200 OK with hasService: false
     if (!services || services.length === 0) {
-      throw new NotFoundException(
-        `No active hosting service found in database for customer ID: ${customerId}`,
-      );
+      return {
+        success: true,
+        data: {
+          hasService: false,
+          plan: null,
+          websites: [],
+        },
+      };
     }
 
     const primaryService = services[0];
 
-    // 3. Query Real Server Node from Database
+    // 3. Query Server node from Database
     let server: any = null;
     try {
       server = await this.prisma.hostingServer.findFirst({
@@ -87,7 +92,7 @@ export class CustomerHostingService {
       ? Number(primaryService.plan.monthlyPrice)
       : 0;
 
-    // 4. Map Websites strictly 1:1 from actual Database records (Zero hardcoded websites)
+    // 4. Map Websites directly from database records
     const websites = services.map((s, index) => ({
       id: s.id,
       domain: s.domain,
@@ -107,33 +112,35 @@ export class CustomerHostingService {
     return {
       success: true,
       data: {
+        hasService: true,
         plan: {
           id: primaryService.id,
           name: primaryService.plan?.name || '',
-          tier: 'Essential SSD NVMe',
+          tier: primaryService.plan?.name || 'Standard SSD',
           status: primaryService.status,
           primaryDomain: primaryService.domain,
           serverHost,
           serverIp,
           controlPanelPort: 8083,
-          hestiaUsername: primaryService.cpanelUsername || '',
+          hestiaUsername: primaryService.accountUsername || '',
+          accountUsername: primaryService.accountUsername || '',
           renewalDate: '2026-11-15T00:00:00.000Z',
           renewalPrice,
           billingCycle: 'monthly',
           autoRenew: true,
           storageUsedGb,
           storageTotalGb,
-          bandwidthUsedGb: 42.6,
+          bandwidthUsedGb: 0,
           bandwidthTotalGb,
           domainCount: services.length,
           domainLimit: 5,
           websiteCount: services.length,
-          inodesUsed: 68420,
+          inodesUsed: 0,
           inodesTotal: 250000,
           phpVersion: '8.3',
           availablePhpVersions: ['8.1', '8.2', '8.3', '8.4'],
           webServer: 'Nginx + PHP-FPM',
-          sslActive: true,
+          sslActive: primaryService.status?.toUpperCase() === 'ACTIVE',
           dnsNameservers: ['ns1.serversalad.com', 'ns2.serversalad.com'],
         },
         websites,

@@ -1,5 +1,7 @@
-import { HostingDashboard } from '@/components/dashboard/HostingDashboard';
+
 
 export default function HomePage() {
-  return <HostingDashboard />;
+  return <div>
+    <h1>cusomer portal</h1>
+  </div>;
 }

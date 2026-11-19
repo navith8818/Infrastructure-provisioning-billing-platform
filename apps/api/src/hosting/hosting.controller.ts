@@ -11,5 +11,6 @@ export class CustomerHostingController {
   async getOverview(@Req() req: any) {
     const customerId = req.user.id;
     return this.hostingService.getHostingOverview(customerId);
+    
   }
 }

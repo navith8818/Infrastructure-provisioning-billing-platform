@@ -35,7 +35,7 @@ export interface UserProfile {
   role: string;
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export async function registerCustomer(payload: RegisterRequest): Promise<RegisterResponse> {
   const nameParts = payload.fullName.trim().split(' ');

@@ -78,7 +78,7 @@ model HostingService {
   serverId       String?        // Link to HostingServer
   server         HostingServer? @relation(fields: [serverId], references: [id], onDelete: SetNull)
   domain         String
-  cpanelUsername String         @unique
+  accountUsername String         @unique
   status         ServiceStatus  @default(PENDING)
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   plan           HostingPlan    @relation(fields: [planId], references: [id])

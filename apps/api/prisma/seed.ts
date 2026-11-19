@@ -132,7 +132,7 @@ async function main() {
         userId: customer.id,
         planId: plan.id,
         domain: 'freshkitchen.io',
-        cpanelUsername: 'usr_salad_84',
+        accountUsername: 'usr_salad_84',
         status: 'ACTIVE' as any,
       },
     });

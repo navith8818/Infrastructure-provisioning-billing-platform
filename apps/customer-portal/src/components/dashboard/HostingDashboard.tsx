@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { Plus, RefreshCw, ExternalLink, ChevronRight } from 'lucide-react';
+import { Plus, RefreshCw, ExternalLink, ChevronRight, Info, AlertCircle } from 'lucide-react';
 import { HostingPlan, Website } from '@/types/hosting';
 import { HostingOverview } from './HostingOverview';
 import { WebsiteList } from './WebsiteList';
@@ -14,11 +14,39 @@ import { HostingManagementDrawer } from '@/components/drawer/HostingManagementDr
 import { useToast } from '@/components/ui/Toast';
 import { fetchHostingOverview } from '@/lib/api';
 
+const EMPTY_PLAN: HostingPlan = {
+  id: '',
+  name: 'No Active Plan',
+  tier: 'None',
+  status: 'needs_dns',
+  primaryDomain: 'No domain linked',
+  serverHost: 'None',
+  serverIp: '0.0.0.0',
+  controlPanelPort: 8083,
+  hestiaUsername: '',
+  renewalDate: '—',
+  renewalPrice: 0,
+  billingCycle: 'monthly',
+  autoRenew: false,
+  storageUsedGb: 0,
+  storageTotalGb: 0,
+  bandwidthUsedGb: 0,
+  bandwidthTotalGb: 0,
+  domainCount: 0,
+  domainLimit: 0,
+  websiteCount: 0,
+  inodesUsed: 0,
+  inodesTotal: 0,
+  phpVersion: '—',
+  webServer: '—',
+  sslActive: false,
+};
+
 export const HostingDashboard: React.FC = () => {
   const { toast } = useToast();
 
-  // Pure Database-Driven State (No hardcoded mock defaults)
-  const [plan, setPlan] = useState<HostingPlan | null>(null);
+  const [hasService, setHasService] = useState<boolean>(true);
+  const [plan, setPlan] = useState<HostingPlan>(EMPTY_PLAN);
   const [websites, setWebsites] = useState<Website[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -34,11 +62,16 @@ export const HostingDashboard: React.FC = () => {
     try {
       const res = await fetchHostingOverview();
       const payload = res?.data || res;
-      
-      if (!payload?.plan) {
-        throw new Error('No active hosting plan found in database for this customer');
+
+      // Handle user without hosting service
+      if (!payload || payload.hasService === false || !payload.plan) {
+        setHasService(false);
+        setPlan(EMPTY_PLAN);
+        setWebsites([]);
+        return;
       }
 
+      setHasService(true);
       const rawPlan = payload.plan;
       let formattedDate = rawPlan.renewalDate;
       if (formattedDate && formattedDate.includes('T')) {
@@ -49,14 +82,15 @@ export const HostingDashboard: React.FC = () => {
         });
       }
 
-      // Populate plan directly from Database Response
+      // Populate plan with database values
       setPlan({
         ...rawPlan,
-        renewalDate: formattedDate || rawPlan.renewalDate || 'Nov 15, 2026',
+        renewalDate: formattedDate || rawPlan.renewalDate || '—',
         status:
           rawPlan.status?.toLowerCase() === 'active'
             ? 'active'
-            : rawPlan.status?.toLowerCase() || 'active',
+            : rawPlan.status?.toLowerCase() || 'needs_dns',
+        hestiaUsername: rawPlan.accountUsername || rawPlan.hestiaUsername || '',
       });
 
       // Populate websites directly from Database Response
@@ -69,9 +103,9 @@ export const HostingDashboard: React.FC = () => {
               : w.status?.toLowerCase() || 'active',
           documentRoot:
             w.documentRoot ||
-            `/home/${rawPlan.hestiaUsername || 'usr_salad_84'}/web/${w.domain}/public_html`,
-          sslIssuer: w.sslIssuer || "Let's Encrypt Authority X3",
-          sslExpiresInDays: w.sslExpiresInDays ?? 74,
+            `/home/${rawPlan.accountUsername || rawPlan.hestiaUsername || 'user'}/web/${w.domain}/public_html`,
+          sslIssuer: w.sslIssuer || "Let's Encrypt Authority",
+          sslExpiresInDays: w.sslExpiresInDays ?? 90,
           createdAt:
             w.createdAt && w.createdAt.includes('T')
               ? new Date(w.createdAt).toLocaleDateString('en-US', {
@@ -81,15 +115,19 @@ export const HostingDashboard: React.FC = () => {
                   hour: '2-digit',
                   minute: '2-digit',
                 })
-              : w.createdAt || 'Dec 23, 2025, 11:53 AM',
+              : w.createdAt || 'N/A',
         }));
         setWebsites(normalized);
       } else {
         setWebsites([]);
       }
-    } catch (err: any) {
+     } catch (err: any) {
+      if (err?.message?.includes('AUTH_REDIRECT')) {
+        // Redirection in progress, do not show error card
+        return;
+      }
       console.error('Failed to fetch hosting overview from database:', err);
-      setError(err?.message || 'Failed to load telemetry from database');
+      setError(err?.message || 'Failed to connect to hosting service');
     } finally {
       setIsLoading(false);
     }
@@ -101,68 +139,79 @@ export const HostingDashboard: React.FC = () => {
 
   const handleRefresh = async () => {
     await loadOverview();
-    toast('Refreshed', 'Hosting telemetry synchronized from PostgreSQL database.', 'success');
+    toast('Refreshed', 'Hosting data synchronized from database.', 'success');
+  };
+
+  const handleOpenAddWebsite = () => {
+    if (!hasService) {
+      toast('No Hosting Service', "You don't have any service yet. Please deploy a hosting plan first.", 'info');
+      return;
+    }
+    setIsAddWebsiteOpen(true);
+  };
+
+  const handleOpenManageDrawer = () => {
+    if (!hasService) {
+      toast('No Hosting Service', "You don't have any service yet. Please deploy a hosting plan first.", 'info');
+      return;
+    }
+    setIsManageDrawerOpen(true);
   };
 
   const handleWebsiteAdded = (newSite: Website) => {
     setWebsites((prev) => [newSite, ...prev]);
-    setPlan((prev) =>
-      prev
-        ? {
-            ...prev,
-            websiteCount: prev.websiteCount + 1,
-            domainCount: Math.min(prev.domainCount + 1, prev.domainLimit),
-          }
-        : null
-    );
+    setPlan((prev) => ({
+      ...prev,
+      websiteCount: prev.websiteCount + 1,
+      domainCount: Math.min(prev.domainCount + 1, prev.domainLimit),
+    }));
   };
 
   const handleWebsiteDeleted = async (websiteId: string) => {
     await new Promise((res) => setTimeout(res, 350));
     setWebsites((prev) => prev.filter((w) => w.id !== websiteId));
-    setPlan((prev) =>
-      prev
-        ? {
-            ...prev,
-            websiteCount: Math.max(prev.websiteCount - 1, 0),
-            domainCount: Math.max(prev.domainCount - 1, 1),
-          }
-        : null
-    );
-    toast('Website Removed', 'The website has been removed from your hosting plan.', 'success');
+    setPlan((prev) => ({
+      ...prev,
+      websiteCount: Math.max(prev.websiteCount - 1, 0),
+      domainCount: Math.max(prev.domainCount - 1, 0),
+    }));
+    toast('Website Removed', 'The website has been removed.', 'success');
   };
 
-  // 1. Loading & Database Connection Fallback (No fake data fallback)
-  if (!plan) {
+    // 1. Initial Loading / Redirecting Screen
+  if (isLoading && (!plan.id || !hasService)) {
     return (
       <div className="h-full flex-1 flex flex-col items-center justify-center bg-[#f8f9fa] text-gray-900 p-8 select-none">
-        {error ? (
-          <div className="max-w-md w-full bg-white border border-rose-200 rounded-3xl p-6 text-center shadow-xs">
-            <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center font-bold text-lg">
-              !
-            </div>
-            <h2 className="text-base font-bold text-gray-900 mb-1">Database Telemetry Unavailable</h2>
-            <p className="text-xs text-gray-500 mb-4">{error}</p>
-            <button
-              onClick={loadOverview}
-              className="px-5 py-2.5 rounded-full text-xs font-semibold bg-[#e8702a] text-white hover:bg-[#d2611f] transition-all cursor-pointer shadow-xs"
-            >
-              Retry Live Query
-            </button>
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-3">
-            <RefreshCw className="w-8 h-8 text-[#e8702a] animate-spin" />
-            <p className="text-xs font-semibold text-gray-600">
-              Querying PostgreSQL Database & Synchronizing Telemetry...
-            </p>
-          </div>
-        )}
+        <RefreshCw className="w-8 h-8 text-[#e8702a] animate-spin mb-3" />
+        <p className="text-xs font-semibold text-gray-600">
+          Verifying session & synchronizing dashboard...
+        </p>
       </div>
     );
   }
 
-  // 2. Real Database-Driven UI
+  // 2. Fatal Server Error Display (e.g. backend offline)
+  if (error && !hasService && !plan.id) {
+    return (
+      <div className="h-full flex-1 flex flex-col items-center justify-center bg-[#f8f9fa] text-gray-900 p-8 select-none">
+        <div className="max-w-md w-full bg-white border border-rose-200 rounded-3xl p-6 text-center shadow-xs">
+          <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center font-bold text-lg">
+            <AlertCircle className="w-6 h-6" />
+          </div>
+          <h2 className="text-base font-bold text-gray-900 mb-1">Service Unreachable</h2>
+          <p className="text-xs text-gray-500 mb-4">{error}</p>
+          <button
+            onClick={loadOverview}
+            className="px-5 py-2.5 rounded-full text-xs font-semibold bg-[#e8702a] text-white hover:bg-[#d2611f] transition-all cursor-pointer shadow-xs"
+          >
+            Retry Connection
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // 3. Customer Portal Layout (accessible both with and without active services)
   return (
     <div className="h-full flex-1 min-h-0 flex flex-col bg-[#f8f9fa] text-gray-900 overflow-hidden">
       {/* Top Subheader */}
@@ -177,7 +226,7 @@ export const HostingDashboard: React.FC = () => {
             My Hosting
           </h1>
           <p className="text-xs text-gray-500 mt-0.5 max-w-xl truncate">
-            Manage your cloud hosting instance, connected websites, and HestiaCP control panel integrations.
+            Manage your cloud hosting instance, connected websites, and control panel integrations.
           </p>
         </div>
 
@@ -203,22 +252,39 @@ export const HostingDashboard: React.FC = () => {
         </div>
       </section>
 
-      {/* Main Container */}
+            {/* Main Container */}
       <main className="flex-1 min-h-0 w-full px-4 sm:px-6 lg:px-8 pb-2 flex flex-col gap-3 overflow-hidden">
-        {/* Upper Card: Hosting Overview & Metrics */}
-        <HostingOverview
-          plan={plan}
-          onOpenManageDrawer={() => setIsManageDrawerOpen(true)}
-          onOpenAddWebsite={() => setIsAddWebsiteOpen(true)}
-          onRefresh={handleRefresh}
-        />
+                {/* Banner when user has NO hosting service (Button removed) */}
+        {!hasService && (
+          <div className="shrink-0 flex items-center gap-3 p-3.5 sm:p-4 rounded-2xl bg-amber-50/90 border border-amber-200/80 text-amber-900 shadow-2xs">
+            <div className="w-8 h-8 rounded-xl bg-amber-100 flex items-center justify-center text-amber-700 shrink-0">
+              <Info className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-amber-950">You don&apos;t have any service yet</p>
+              <p className="text-[11px] text-amber-800">
+                Your portal fields are currently empty. Provision a hosting plan to link domains and websites.
+              </p>
+            </div>
+          </div>
+        )}
 
-        {/* Lower Card: Linked Websites & Domains Manager */}
+        {/* Upper Card: ONLY show when user has an active service (hides "No domain linked") */}
+        {hasService && (
+          <HostingOverview
+            plan={plan}
+            onOpenManageDrawer={handleOpenManageDrawer}
+            onOpenAddWebsite={handleOpenAddWebsite}
+            onRefresh={handleRefresh}
+          />
+        )}
+
+        {/* Lower Card: Always show Websites & Domains section */}
         <WebsiteList
           websites={websites}
           plan={plan}
-          onAddWebsite={() => setIsAddWebsiteOpen(true)}
-          onManageWebsite={() => setIsManageDrawerOpen(true)}
+          onAddWebsite={handleOpenAddWebsite}
+          onManageWebsite={handleOpenManageDrawer}
           onOpenDetails={(site) => setDetailsWebsite(site)}
           onDeleteRequest={(site) => setWebsiteToDelete(site)}
         />
@@ -228,19 +294,18 @@ export const HostingDashboard: React.FC = () => {
       <footer className="shrink-0 border-t border-gray-200/80 bg-white/70 backdrop-blur-xs py-2 px-4 sm:px-6 lg:px-8">
         <div className="w-full flex items-center justify-between text-[11px] text-gray-500">
           <div className="flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            <span>Server Salad Cloud Infrastructure • Cluster EU-Central (London & Frankfurt)</span>
+            <span className={`w-1.5 h-1.5 rounded-full ${hasService ? 'bg-emerald-500' : 'bg-gray-400'}`}></span>
+            <span>Server Salad Cloud Infrastructure</span>
           </div>
 
           <div className="flex items-center gap-4">
-            <span className="font-mono text-gray-400">HestiaCP v1.8</span>
             <a
               href="https://hestiacp.com"
               target="_blank"
               rel="noopener noreferrer"
               className="text-gray-500 hover:text-gray-900 transition-colors inline-flex items-center gap-1 font-medium"
             >
-              <span>Docs</span>
+              <span>Documentation</span>
               <ExternalLink className="w-2.5 h-2.5 text-gray-400" />
             </a>
           </div>

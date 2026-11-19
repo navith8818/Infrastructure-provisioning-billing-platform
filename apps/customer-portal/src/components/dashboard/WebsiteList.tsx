@@ -37,7 +37,7 @@ export const WebsiteList: React.FC<WebsiteListProps> = ({
             Websites & Domains
           </h3>
           <span className="text-xs px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-600 border border-gray-200 font-semibold">
-            {websites.length} of {plan.domainLimit}
+            {plan.domainLimit > 0 ? `${websites.length} of ${plan.domainLimit}` : websites.length}
           </span>
         </div>
 

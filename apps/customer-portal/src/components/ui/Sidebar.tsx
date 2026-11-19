@@ -22,7 +22,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   {
-    href: '/',
+    href: '/dashboard', // Changed from '/' to '/dashboard'
     label: 'My Hosting',
     subtitle: 'Cluster Instances',
     icon: Server,
@@ -47,13 +47,16 @@ const NAV_ITEMS: NavItem[] = [
     icon: Activity,
   },
 ];
-
 export const Sidebar: React.FC = () => {
   const pathname = usePathname();
 
-  const isItemActive = (item: NavItem) => {
+    const isItemActive = (item: NavItem) => {
     if (item.matchExact) {
-      return pathname === '/' || (pathname.startsWith('/hosting') && pathname !== '/hosting/new');
+      return (
+        pathname === '/dashboard' ||
+        pathname === '/' ||
+        (pathname.startsWith('/hosting') && pathname !== '/hosting/new')
+      );
     }
     return pathname.startsWith(item.href);
   };
