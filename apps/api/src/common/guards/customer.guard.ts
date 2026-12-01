@@ -9,6 +9,12 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 
+export interface AuthenticatedUserPayload {
+  sub: string;
+  email: string;
+  role: string;
+}
+
 @Injectable()
 export class CustomerGuard implements CanActivate {
   constructor(
@@ -21,28 +27,26 @@ export class CustomerGuard implements CanActivate {
     const authHeader = request.headers.authorization;
 
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      throw new UnauthorizedException('No authorization token provided');
+      throw new UnauthorizedException('Authorization token required');
     }
 
-    const token = authHeader.split(' ')[1];
+    const token = authHeader.slice(7).trim();
+    if (!token) {
+      throw new UnauthorizedException('Authorization token required');
+    }
 
     try {
-      const payload = await this.jwtService.verifyAsync(token, {
+      const payload = await this.jwtService.verifyAsync<AuthenticatedUserPayload>(token, {
         secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
       });
 
-      if (payload.role !== 'CUSTOMER') {
-        throw new ForbiddenException('Customer access required');
+      if (!payload?.sub) {
+        throw new UnauthorizedException('Invalid token payload');
       }
 
-      request.user = {
-        ...payload,
-        id: payload.sub,
-      };
-
+      request.user = payload;
       return true;
-    } catch (err) {
-      if (err instanceof ForbiddenException) throw err;
+    } catch {
       throw new UnauthorizedException('Invalid or expired access token');
     }
   }

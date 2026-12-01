@@ -30,10 +30,7 @@ export class AdminController {
     return this.adminService.retryProvisioningJob(id);
   }
 
-  @Patch('servers/:id/allocation')
-  async toggleServerAllocation(@Param('id') id: string) {
-    return this.adminService.toggleServerAllocation(id);
-  }
+ 
 
   @Get('staff')
   async getStaffMembers() {
