@@ -180,6 +180,8 @@ enum ServerHealthStatus {
 // --- ENUMS FOR HOSTING INFRASTRUCTURE ---
 
 enum ProviderType {
+  HESTIACP
+  WHM_CPANEL
   HESTIA
   WHM
   CPANEL
@@ -192,6 +194,22 @@ enum ServerType {
   VPS
   DEDICATED
   CLOUD
+}
+
+enum HypervisorType {
+  NONE
+  PROXMOX_VE
+  VIRTUALIZOR
+}
+
+enum ProxmoxGuestType {
+  qemu
+  lxc
+}
+
+enum VirtualizorApiMode {
+  ADMIN
+  ENDUSER
 }
 
 enum ServerStatus {
@@ -214,43 +232,68 @@ enum HealthStatus {
   UNKNOWN
 }
 
+// --- SERVER GROUPS ---
+
+model ServerGroup {
+  id          String          @id @default(uuid())
+  name        String          @unique
+  description String?
+  region      String?
+  servers     HostingServer[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
 // --- 1. EXTENDED HOSTING SERVER MODEL ---
 
 model HostingServer {
   id                    String                   @id @default(uuid())
   name                  String
   hostname              String                   @unique
-  ipAddress             String
+  ipAddress             String?
+  publicIp              String?
+  apiPort               Int                      @default(8083)
+  verifySsl             Boolean                  @default(true)
+  nameservers           String[]                 @default(["ns1.serversalad.com", "ns2.serversalad.com"])
+  defaultPackage        String?                  @default("default")
   description           String?
-  location              String?                  // e.g. "Frankfurt, DE", "London, UK"
-  operatingSystem       String?                  // e.g. "Debian 12 Bookworm", "Ubuntu 22.04 LTS"
+  location              String?
+  operatingSystem       String?
 
   // Provider and infrastructure configuration
-  providerType          ProviderType             @default(HESTIA)
+  providerType          ProviderType             @default(HESTIACP)
   serverType            ServerType               @default(SHARED_HOSTING)
-  panelUrl              String?                  // e.g. "https://node-1.serversalad.com:8083"
+  panelUrl              String?
   apiEndpoint           String?
   panelVersion          String?
+
+  // Optional Hypervisor Telemetry (non-secret metadata only in JSON)
+  hypervisorType        HypervisorType           @default(NONE)
+  hypervisorConfig      Json?
+
+  // Optional Server Group
+  serverGroupId         String?
+  serverGroup           ServerGroup?             @relation(fields: [serverGroupId], references: [id], onDelete: SetNull)
 
   // Configured hardware capacity limits
   cpuCores              Int?                     @default(8)
   totalMemoryGB         Float?                   @default(64.0)
   totalDiskGB           Float?                   @default(1000.0)
   bandwidthLimitGB      Float?                   @default(10000.0)
-  maxHostingAccounts    Int?                     @default(250)
+  maxHostingAccounts    Int?                     @default(100)
 
   // Operational and health status
   status                ServerStatus             @default(ACTIVE)
   connectionStatus      ConnectionStatus         @default(UNKNOWN)
   healthStatus          HealthStatus             @default(UNKNOWN)
-  allocationEnabled     Boolean                  @default(false)
+  allocationEnabled     Boolean                  @default(true)
   lastConnectionTestAt  DateTime?
   lastHealthCheckAt     DateTime?
   decommissionedAt      DateTime?
 
   // Preserved legacy fields for backward compatibility
   accountsCount         Int                      @default(0)
-  accountsLimit         Int                      @default(250)
+  accountsLimit         Int                      @default(100)
   cpuUsagePct           Float                    @default(0.0)
   ramUsageGb            Float                    @default(0.0)
   storageUsageGb        Float                    @default(0.0)
@@ -266,19 +309,30 @@ model HostingServer {
 
   @@index([status])
   @@index([providerType])
+  @@index([hypervisorType])
+  @@index([serverGroupId])
 }
 
-// --- 2. SENSITIVE CREDENTIAL STORAGE ---
+// --- 2. SENSITIVE CREDENTIAL STORAGE (AES-256-GCM ENCRYPTED) ---
 
 model HostingServerCredential {
-  id                    String        @id @default(uuid())
-  hostingServerId       String        @unique
-  hostingServer         HostingServer @relation(fields: [hostingServerId], references: [id], onDelete: Restrict)
-  apiAccessKeyEncrypted String        @db.Text
-  apiSecretEncrypted    String        @db.Text
-  encryptionKeyVersion  String        @default("v1")
-  createdAt             DateTime      @default(now())
-  updatedAt             DateTime      @updatedAt
+  id                           String        @id @default(uuid())
+  hostingServerId              String        @unique
+  hostingServer                HostingServer @relation(fields: [hostingServerId], references: [id], onDelete: Restrict)
+
+  // Control Panel credentials (HestiaCP accessKey/secretKey or WHM username/apiToken)
+  apiAccessKeyEncrypted        String?       @db.Text
+  apiSecretEncrypted           String?       @db.Text
+  panelKeyPrefix               String?       // Safe masked preview only (e.g. "root" or "hest****")
+
+  // Hypervisor credentials (Proxmox tokenId/tokenSecret or Virtualizor apiKey/apiPass)
+  hypervisorAccessKeyEncrypted String?       @db.Text
+  hypervisorSecretEncrypted    String?       @db.Text
+  hypervisorKeyPrefix          String?       // Safe masked preview only
+
+  encryptionKeyVersion         String        @default("v1")
+  createdAt                    DateTime      @default(now())
+  updatedAt                    DateTime      @updatedAt
 
   @@index([hostingServerId])
 }
@@ -319,6 +373,24 @@ model HostingServerSyncLog {
 
   @@index([hostingServerId, createdAt])
   @@index([status])
+}
+
+// --- 5. ADMIN AUDIT LOGS ---
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String
+  actorEmail String?
+  actorRole  String?
+  action     String   // e.g. "SERVER_CREATED", "SERVER_UPDATED", "SERVER_ALLOCATION_TOGGLED"
+  entityType String   // e.g. "HostingServer"
+  entityId   String
+  metadata   Json?    // Strictly non-sensitive configuration diff / summary
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([action, createdAt])
+  @@index([actorId])
 }
 
 // 2. ORDERS

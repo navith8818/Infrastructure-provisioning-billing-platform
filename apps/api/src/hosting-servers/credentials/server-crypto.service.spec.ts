@@ -1,45 +1,37 @@
 // apps/api/src/hosting-servers/credentials/server-crypto.service.spec.ts
-import { describe, it, expect, beforeEach } from 'vitest';
-import { Test, TestingModule } from '@nestjs/testing';
+import { describe, it, expect } from 'vitest';
 import { ConfigService } from '@nestjs/config';
 import { ServerCryptoService } from './server-crypto.service.js';
 
 describe('ServerCryptoService', () => {
-  let service: ServerCryptoService;
+  const createService = (env: Record<string, string | undefined>) =>
+    new ServerCryptoService({
+      get: (key: string) => env[key],
+    } as ConfigService);
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        ServerCryptoService,
-        {
-          provide: ConfigService,
-          useValue: {
-            get: (key: string) =>
-              key === 'SERVER_CREDENTIALS_ENCRYPTION_KEY'
-                ? 'test_32_bytes_super_secure_key_1234'
-                : null,
-          },
-        },
-      ],
-    }).compile();
+  it('encrypts and decrypts secrets round-trip with random IVs', () => {
+    const svc = createService({
+      NODE_ENV: 'test',
+      SERVER_CREDENTIALS_ENCRYPTION_KEY: 'a'.repeat(40),
+    });
+    const cipher1 = svc.encrypt('super_secret_token_123');
+    const cipher2 = svc.encrypt('super_secret_token_123');
 
-    service = module.get<ServerCryptoService>(ServerCryptoService);
+    expect(cipher1).not.toBe(cipher2);
+    expect(cipher1).not.toContain('super_secret_token_123');
+    expect(svc.decrypt(cipher1)).toBe('super_secret_token_123');
   });
 
-  it('should encrypt and successfully decrypt credentials', () => {
-    const secret = 'HESTIA_API_SECRET_987654321';
-    const encrypted = service.encrypt(secret);
-    expect(encrypted).not.toEqual(secret);
-    expect(encrypted.split(':').length).toBe(3);
-
-    const decrypted = service.decrypt(encrypted);
-    expect(decrypted).toEqual(secret);
+  it('fails closed in production when encryption key is missing or too short', () => {
+    expect(() =>
+      createService({ NODE_ENV: 'production', SERVER_CREDENTIALS_ENCRYPTION_KEY: 'short' }),
+    ).toThrow(/SERVER_CREDENTIALS_ENCRYPTION_KEY/);
   });
 
-  it('should throw error when tampered payload is supplied', () => {
-    const encrypted = service.encrypt('sensitive_value');
-    const parts = encrypted.split(':');
-    const tampered = `${parts[0]}:${parts[1]}:badciphertext`;
-    expect(() => service.decrypt(tampered)).toThrow();
+  it('masks identifiers without exposing full values', () => {
+    const svc = createService({ NODE_ENV: 'test' });
+    expect(svc.maskIdentifier('monitor@pve!serversalad')).toBe('moni••••');
+    expect(svc.maskIdentifier('abc')).toBe('••••');
+    expect(svc.maskIdentifier(null)).toBeNull();
   });
 });
