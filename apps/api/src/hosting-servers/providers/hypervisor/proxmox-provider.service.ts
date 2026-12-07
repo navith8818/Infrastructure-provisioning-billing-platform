@@ -20,6 +20,7 @@ export interface HypervisorTestResult {
 
 export interface NormalizedHypervisorMetrics {
   status: string;
+  cpuCores: number | null;
   cpuPercent: number | null;
   ramUsedMb: number | null;
   ramTotalMb: number | null;
@@ -117,6 +118,7 @@ export class ProxmoxProviderService {
         ramTotalMb,
         diskUsedGb,
         diskTotalGb,
+        cpuCores: typeof d.cpus === 'number' ? d.cpus : null,
         netInBytes: typeof d.netin === 'number' ? d.netin : null,
         netOutBytes: typeof d.netout === 'number' ? d.netout : null,
         uptimeSeconds: typeof d.uptime === 'number' ? d.uptime : null,

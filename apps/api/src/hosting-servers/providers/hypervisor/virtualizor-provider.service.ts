@@ -108,6 +108,8 @@ export class VirtualizorProviderService {
           ? 'stopped'
           : 'unknown';
 
+    const rawCores = toNum(cpuObj?.cores ?? parsed?.cores ?? parsed?.info?.cores);
+
     return {
       latencyMs: res.latencyMs,
       metrics: {
@@ -117,6 +119,7 @@ export class VirtualizorProviderService {
         ramTotalMb,
         diskUsedGb,
         diskTotalGb,
+        cpuCores: rawCores !== null && rawCores > 0 ? Math.round(rawCores) : null,
         netInBytes: bwIn !== null ? Math.round(bwIn * 1024 * 1024) : null,
         netOutBytes: bwOut !== null ? Math.round(bwOut * 1024 * 1024) : null,
         uptimeSeconds: toNum(parsed?.uptime ?? parsed?.info?.uptime),

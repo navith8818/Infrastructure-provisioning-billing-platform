@@ -6,14 +6,19 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateStaffDto } from './dto/create-staff.dto.js';
+import { HostingServersMetricsService } from '../hosting-servers/hosting-servers-metrics.service.js';
 import { Role } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
 @Injectable()
 export class AdminService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private metricsService: HostingServersMetricsService,
+  ) {}
 
   async getDashboardStats() {
+    await this.metricsService.syncAllTelemetryServers();
     const now = new Date();
     const startOfCurrentMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const startOfPreviousMonth = new Date(

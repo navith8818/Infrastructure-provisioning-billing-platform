@@ -1,6 +1,12 @@
 // apps/api/src/hosting-servers/hosting-servers-metrics.service.ts
 import { Injectable, NotFoundException, BadGatewayException } from '@nestjs/common';
-import { HypervisorType, ProviderType } from '@prisma/client';
+import {
+  ConnectionStatus,
+  HealthStatus,
+  HypervisorType,
+  ProviderType,
+  ServerStatus,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ServerCryptoService } from './credentials/server-crypto.service.js';
 import {
@@ -15,6 +21,7 @@ import { TtlCache } from './utils/ttl-cache.util.js';
 export interface UnifiedServerMetricsDto {
   source: 'PROXMOX_VE' | 'VIRTUALIZOR' | 'HESTIACP';
   status: string;
+  cpuCores?: number | null;
   cpuPercent: number | null;
   ramUsedMb: number | null;
   ramTotalMb: number | null;
@@ -39,6 +46,103 @@ export class HostingServersMetricsService {
     private proxmoxService: ProxmoxProviderService,
     private virtualizorService: VirtualizorProviderService,
   ) {}
+
+    /**
+   * Persists a live telemetry snapshot to HostingServer and HostingServerMetric
+   */
+  private async persistSnapshot(
+    serverId: string,
+    metrics: UnifiedServerMetricsDto,
+  ): Promise<void> {
+    const usedMemoryGB =
+      metrics.ramUsedMb !== null
+        ? Math.round((metrics.ramUsedMb / 1024) * 100) / 100
+        : null;
+    const totalMemoryGB =
+      metrics.ramTotalMb !== null && metrics.ramTotalMb > 0
+        ? Math.round((metrics.ramTotalMb / 1024) * 100) / 100
+        : null;
+    const memoryUsagePercent =
+      metrics.ramUsedMb !== null &&
+      metrics.ramTotalMb !== null &&
+      metrics.ramTotalMb > 0
+        ? Math.round((metrics.ramUsedMb / metrics.ramTotalMb) * 1000) / 10
+        : null;
+
+    const usedDiskGB = metrics.diskUsedGb;
+    const totalDiskGB =
+      metrics.diskTotalGb !== null && metrics.diskTotalGb > 0
+        ? metrics.diskTotalGb
+        : null;
+    const diskUsagePercent =
+      usedDiskGB !== null && totalDiskGB !== null && totalDiskGB > 0
+        ? Math.round((usedDiskGB / totalDiskGB) * 1000) / 10
+        : null;
+
+    const isCritical =
+      (metrics.cpuPercent !== null && metrics.cpuPercent >= 90) ||
+      (memoryUsagePercent !== null && memoryUsagePercent >= 90);
+    const isWarning =
+      (metrics.cpuPercent !== null && metrics.cpuPercent >= 75) ||
+      (memoryUsagePercent !== null && memoryUsagePercent >= 75);
+
+    const healthStatus = isCritical
+      ? HealthStatus.CRITICAL
+      : isWarning
+        ? HealthStatus.WARNING
+        : HealthStatus.HEALTHY;
+
+    await this.prisma.$transaction([
+      this.prisma.hostingServerMetric.create({
+        data: {
+          hostingServerId: serverId,
+          cpuUsagePercent: metrics.cpuPercent,
+          memoryUsagePercent,
+          diskUsagePercent,
+          usedMemoryGB,
+          usedDiskGB,
+          uptimeSeconds:
+            metrics.uptimeSeconds !== null
+              ? BigInt(Math.floor(metrics.uptimeSeconds))
+              : null,
+        },
+      }),
+      this.prisma.hostingServer.update({
+        where: { id: serverId },
+        data: {
+          ...(metrics.cpuPercent !== null ? { cpuUsagePct: metrics.cpuPercent } : {}),
+          ...(usedMemoryGB !== null ? { ramUsageGb: usedMemoryGB } : {}),
+          ...(totalMemoryGB !== null ? { totalMemoryGB } : {}),
+          ...(usedDiskGB !== null ? { storageUsageGb: usedDiskGB } : {}),
+          ...(totalDiskGB !== null ? { totalDiskGB } : {}),
+          ...('cpuCores' in metrics && typeof (metrics as any).cpuCores === 'number'
+            ? { cpuCores: (metrics as any).cpuCores }
+            : {}),
+          connectionStatus: ConnectionStatus.CONNECTED,
+          healthStatus,
+          lastHealthCheckAt: new Date(),
+        },
+      }),
+    ]);
+  }
+
+  /**
+   * Refreshes all ACTIVE servers that have a hypervisor configured.
+   * Safe for dashboard calls: respects the 45s TTL cache and never throws if a node is unreachable.
+   */
+  async syncAllTelemetryServers(): Promise<void> {
+    const servers = await this.prisma.hostingServer.findMany({
+      where: {
+        status: ServerStatus.ACTIVE,
+        hypervisorType: { not: HypervisorType.NONE },
+      },
+      select: { id: true },
+    });
+
+    await Promise.allSettled(
+      servers.map((s) => this.getLiveNormalizedMetrics(s.id, false)),
+    );
+  }
 
   /**
    * GET /admin/servers/:id/metrics — Unified live performance metrics with 45s TTL cache
@@ -172,6 +276,7 @@ export class HostingServersMetricsService {
         );
       }
 
+      await this.persistSnapshot(server.id, unified);
       this.liveMetricsCache.set(cacheKey, unified);
       return unified;
     } catch (err) {

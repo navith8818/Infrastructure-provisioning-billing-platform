@@ -15,6 +15,7 @@ import {
 import { AdminGuard } from '../common/guards/admin.guard.js';
 import { HostingServersService, AdminActor } from './hosting-servers.service.js';
 import { HostingServersMetricsService } from './hosting-servers-metrics.service.js';
+import { ServerStatusMonitorService } from './server-status-monitor.service.js';
 import {
   CreateServerDto,
   UpdateServerDto,
@@ -37,6 +38,7 @@ export class HostingServersController {
   constructor(
     private serversService: HostingServersService,
     private metricsService: HostingServersMetricsService,
+    private statusMonitor: ServerStatusMonitorService,
   ) {}
 
   private assertCanManageInfrastructure(user: AdminActor) {
@@ -55,6 +57,11 @@ export class HostingServersController {
   @Get('groups')
   async getServerGroups() {
     return this.serversService.getServerGroups();
+  }
+
+  @Get('status-events')
+  getStatusEvents(@Query('since') since?: string) {
+    return this.statusMonitor.getEventsSince(since);
   }
 
   @Post('test-connection')

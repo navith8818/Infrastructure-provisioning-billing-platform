@@ -45,6 +45,7 @@ export const DashboardPage: React.FC = () => {
   useEffect(() => {
     loadLiveStats();
   }, [loadLiveStats]);
+  
 
   const handleRetryJob = async (jobId: string) => {
     await apiFetch(`/admin/provisioning/${jobId}/retry`, { method: 'POST' });

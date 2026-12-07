@@ -12,6 +12,7 @@ import { HestiaProviderService } from './providers/hestia/hestia-provider.servic
 import { WhmProviderService } from './providers/whm/whm-provider.service.js';
 import { ProxmoxProviderService } from './providers/hypervisor/proxmox-provider.service.js';
 import { VirtualizorProviderService } from './providers/hypervisor/virtualizor-provider.service.js';
+import { ServerStatusMonitorService } from './server-status-monitor.service.js';
 
 @Module({
   imports: [PrismaModule, JwtModule.register({})],
@@ -19,6 +20,7 @@ import { VirtualizorProviderService } from './providers/hypervisor/virtualizor-p
   providers: [
     HostingServersService,
     HostingServersMetricsService,
+    ServerStatusMonitorService,
     CustomerServiceUsageService,
     ServerCryptoService,
     HestiaProviderService,
@@ -29,6 +31,7 @@ import { VirtualizorProviderService } from './providers/hypervisor/virtualizor-p
   exports: [
     HostingServersService,
     HostingServersMetricsService,
+    ServerStatusMonitorService,
     CustomerServiceUsageService,
   ],
 })
