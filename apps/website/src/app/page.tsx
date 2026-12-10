@@ -425,9 +425,8 @@ function FeaturesSection() {
 
       <div className="max-w-7xl mx-auto px-6 lg:px-8 relative z-10">
         <div
-          className={`max-w-3xl mb-20 scroll-hidden ${
-            isInView ? "scroll-visible" : ""
-          }`}
+          className={`max-w-3xl mb-20 scroll-hidden ${isInView ? "scroll-visible" : ""
+            }`}
         >
           <div className="inline-flex items-center px-4 py-1.5 rounded-full bg-[#e8702a] text-white shadow-sm mb-5">
             <span className="font-bold tracking-wider uppercase text-[11px]">
@@ -443,9 +442,8 @@ function FeaturesSection() {
           {features.map((f, i) => (
             <div
               key={i}
-              className={`relative bg-white rounded-[32px] p-9 min-h-[320px] shadow-[0_10px_35px_-5px_rgba(0,0,0,0.06),0_2px_10px_rgba(0,0,0,0.02)] hover:shadow-[0_20px_45px_-8px_rgba(0,0,0,0.1)] hover:-translate-y-1.5 transition-all duration-300 scroll-hidden flex flex-col justify-start text-left border border-gray-100 ${
-                isInView ? "scroll-visible" : ""
-              }`}
+              className={`relative bg-white rounded-[32px] p-9 min-h-[320px] shadow-[0_10px_35px_-5px_rgba(0,0,0,0.06),0_2px_10px_rgba(0,0,0,0.02)] hover:shadow-[0_20px_45px_-8px_rgba(0,0,0,0.1)] hover:-translate-y-1.5 transition-all duration-300 scroll-hidden flex flex-col justify-start text-left border border-gray-100 ${isInView ? "scroll-visible" : ""
+                }`}
               style={{ transitionDelay: `${i * 90}ms` }}
             >
               <div className="mb-8">{f.icon}</div>
@@ -490,8 +488,8 @@ function PricingSection() {
     loadCatalog();
   }, []);
 
-  const handleChoosePlan = (product: HostingProduct) => {
-    persistPlanAndNavigate(router, product);
+  const handleChoosePlan = () => {
+    router.push("/pricing");
   };
 
   return (
@@ -502,9 +500,8 @@ function PricingSection() {
     >
       <div className="max-w-7xl mx-auto px-6 lg:px-8 relative z-10">
         <div
-          className={`text-center max-w-3xl mx-auto mb-20 scroll-hidden ${
-            isInView ? "scroll-visible" : ""
-          }`}
+          className={`text-center max-w-3xl mx-auto mb-20 scroll-hidden ${isInView ? "scroll-visible" : ""
+            }`}
         >
           <h2 className="text-[#e8702a] font-semibold tracking-wide uppercase text-sm mb-4">
             Pricing
@@ -521,11 +518,10 @@ function PricingSection() {
             return (
               <div
                 key={product.id || idx}
-                className={`relative rounded-[32px] p-10 transition-colors duration-300 scroll-hidden ${
-                  isPopular
+                className={`relative rounded-[32px] p-10 transition-colors duration-300 scroll-hidden ${isPopular
                     ? "bg-gradient-to-b from-[#1a1310] to-[#111111] border border-[#e8702a]/30"
                     : "bg-[#111111] border border-white/10 hover:border-white/20"
-                } ${isInView ? "scroll-visible" : ""}`}
+                  } ${isInView ? "scroll-visible" : ""}`}
                 style={{ transitionDelay: `${idx * 150}ms` }}
               >
                 {isPopular && (
@@ -567,12 +563,11 @@ function PricingSection() {
 
                 <button
                   type="button"
-                  onClick={() => handleChoosePlan(product)}
-                  className={`w-full py-4 rounded-full font-semibold transition-all hover:scale-[1.01] active:scale-95 cursor-pointer ${
-                    isPopular
+                  onClick={handleChoosePlan}
+                  className={`w-full py-4 rounded-full font-semibold transition-all hover:scale-[1.01] active:scale-95 cursor-pointer ${isPopular
                       ? "bg-[#e8702a] hover:bg-[#d2611f] text-white hover:-translate-y-0.5"
                       : "bg-white/5 hover:bg-white/10 border border-white/10 text-white"
-                  }`}
+                    }`}
                 >
                   {isPopular ? "Deploy Server" : "Get Started"}
                 </button>
@@ -600,9 +595,8 @@ function MapSection() {
     >
       <div className="max-w-7xl mx-auto px-6 lg:px-8 relative z-10">
         <div
-          className={`text-center max-w-3xl mx-auto mb-16 scroll-hidden ${
-            isInView ? "scroll-visible" : ""
-          }`}
+          className={`text-center max-w-3xl mx-auto mb-16 scroll-hidden ${isInView ? "scroll-visible" : ""
+            }`}
         >
           <h2 className="text-[#e8702a] font-semibold tracking-wide uppercase text-sm mb-4">
             Global Network
@@ -613,9 +607,8 @@ function MapSection() {
         </div>
 
         <div
-          className={`relative w-full mx-auto aspect-[2/1] bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden scroll-hidden ${
-            isInView ? "scroll-visible" : ""
-          }`}
+          className={`relative w-full mx-auto aspect-[2/1] bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden scroll-hidden ${isInView ? "scroll-visible" : ""
+            }`}
           style={{ transitionDelay: "150ms" }}
         >
           {/* Vector World Map Background */}
@@ -724,9 +717,8 @@ function FaqSection() {
     >
       <div className="max-w-4xl mx-auto px-6 lg:px-8 relative z-10">
         <div
-          className={`text-center mb-16 scroll-hidden ${
-            isInView ? "scroll-visible" : ""
-          }`}
+          className={`text-center mb-16 scroll-hidden ${isInView ? "scroll-visible" : ""
+            }`}
         >
           <h2 className="text-[#e8702a] font-semibold tracking-wide uppercase text-sm mb-4">
             FAQ
@@ -737,9 +729,8 @@ function FaqSection() {
         </div>
 
         <div
-          className={`space-y-4 scroll-hidden ${
-            isInView ? "scroll-visible" : ""
-          }`}
+          className={`space-y-4 scroll-hidden ${isInView ? "scroll-visible" : ""
+            }`}
           style={{ transitionDelay: "150ms" }}
         >
           {faqs.map((faq, i) => {
@@ -747,11 +738,10 @@ function FaqSection() {
             return (
               <div
                 key={i}
-                className={`border rounded-2xl transition-all duration-300 overflow-hidden ${
-                  isOpen
+                className={`border rounded-2xl transition-all duration-300 overflow-hidden ${isOpen
                     ? "border-[#e8702a]/30 bg-[#fcf5f1]"
                     : "border-gray-200 bg-white hover:border-gray-300"
-                }`}
+                  }`}
               >
                 <button
                   type="button"
@@ -759,24 +749,21 @@ function FaqSection() {
                   className="w-full flex items-center justify-between p-6 text-left cursor-pointer"
                 >
                   <span
-                    className={`font-semibold text-lg transition-colors pr-8 ${
-                      isOpen ? "text-[#e8702a]" : "text-gray-900"
-                    }`}
+                    className={`font-semibold text-lg transition-colors pr-8 ${isOpen ? "text-[#e8702a]" : "text-gray-900"
+                      }`}
                   >
                     {faq.q}
                   </span>
                   <div
-                    className={`flex-shrink-0 ml-4 transition-transform duration-300 ${
-                      isOpen ? "rotate-180 text-[#e8702a]" : "text-gray-400"
-                    }`}
+                    className={`flex-shrink-0 ml-4 transition-transform duration-300 ${isOpen ? "rotate-180 text-[#e8702a]" : "text-gray-400"
+                      }`}
                   >
                     {isOpen ? <Minus size={20} /> : <Plus size={20} />}
                   </div>
                 </button>
                 <div
-                  className={`px-6 overflow-hidden transition-all duration-300 ease-in-out ${
-                    isOpen ? "max-h-40 pb-6 opacity-100" : "max-h-0 opacity-0"
-                  }`}
+                  className={`px-6 overflow-hidden transition-all duration-300 ease-in-out ${isOpen ? "max-h-40 pb-6 opacity-100" : "max-h-0 opacity-0"
+                    }`}
                 >
                   <p className="text-gray-600 leading-relaxed text-sm">
                     {faq.a}
