@@ -31,8 +31,12 @@ export class AdminAuthService {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email.trim().toLowerCase() },
     });
-    if (!user) {
+        
+    if (!user || !user.password) {
       throw new UnauthorizedException('Invalid staff credentials');
+    }
+    if (user.isSuspended) {
+      throw new ForbiddenException('Your staff account has been suspended.');
     }
     const passwordMatches = await bcrypt.compare(dto.password, user.password);
     if (!passwordMatches) {

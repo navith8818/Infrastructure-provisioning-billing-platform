@@ -45,19 +45,52 @@ enum PaymentStatus {
 }
 
 model User {
-  id        String           @id @default(uuid())
-  email     String           @unique
-  password  String
-  firstName String
-  lastName  String
-  role      Role             @default(CUSTOMER)
-  refreshToken String?          // Hashed refresh token (null = logged out)
-  services  HostingService[]
-  invoices  Invoice[]
-  orders        Order[]
-  tickets       SupportTicket[]
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
+  id              String           @id @default(uuid())
+  email           String           @unique
+  password        String?          // Nullable for Google-only accounts
+  googleId        String?          @unique
+  firstName       String
+  lastName        String
+  role            Role             @default(CUSTOMER)
+  isSuspended     Boolean          @default(false)
+  emailVerifiedAt DateTime?
+  refreshToken    String?          // Hashed refresh token (null = logged out)
+  services        HostingService[]
+  invoices        Invoice[]
+  orders          Order[]
+  tickets         SupportTicket[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+model EmailVerification {
+  id             String    @id @default(uuid())
+  email          String    @unique
+  otpHash        String?   // SHA-256 hash of 6-digit OTP (cleared once verified)
+  proofTokenHash String?   // SHA-256 hash of single-use registration proof token
+  attempts       Int       @default(0)
+  lastSentAt     DateTime  @default(now())
+  expiresAt      DateTime  // OTP expiration (10 min)
+  proofExpiresAt DateTime? // Proof token expiration (15 min after OTP verification)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([expiresAt])
+}
+
+model PasswordReset {
+  id             String    @id @default(uuid())
+  email          String    @unique
+  otpHash        String?   // SHA-256 hash of 6-digit OTP (null if non-existent user or already verified)
+  proofTokenHash String?   // SHA-256 hash of single-use reset proof token
+  attempts       Int       @default(0)
+  lastSentAt     DateTime  @default(now())
+  expiresAt      DateTime  // OTP expiration (10 min)
+  proofExpiresAt DateTime? // Proof token expiration (15 min after OTP verification)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([expiresAt])
 }
 
 model HostingPlan {

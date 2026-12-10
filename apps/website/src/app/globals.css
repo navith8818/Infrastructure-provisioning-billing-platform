@@ -23,20 +23,17 @@ body {
    Dark Theme Browser Autofill Override
    ============================================================ */
 input:-webkit-autofill,
-input:-webkit-autofill:hover, 
-input:-webkit-autofill:focus, 
-input:-webkit-autofill:active {
-  /* Inner shadow replaces the browser's white box with your theme dark */
-  -webkit-box-shadow: 0 0 0 1000px #121218 inset !important;
-  box-shadow: 0 0 0 1000px #121218 inset !important;
-  
-  /* Forces text and cursor to remain bright white */
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+input:-internal-autofill-selected,
+input:-internal-autofill-previewed {
+  color-scheme: dark;
+  -webkit-box-shadow: 0 0 0 1000px #0b0b0e inset !important;
+  box-shadow: 0 0 0 1000px #0b0b0e inset !important;
   -webkit-text-fill-color: #ffffff !important;
+  color: #ffffff !important;
   caret-color: #ffffff !important;
-  
-  /* Matches your rounded-xl input corners */
   border-radius: 0.75rem !important;
-  
-  /* Prevents any white flash during state transitions */
   transition: background-color 5000s ease-in-out 0s;
 }
