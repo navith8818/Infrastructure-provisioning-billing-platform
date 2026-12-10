@@ -45,19 +45,52 @@ enum PaymentStatus {
 }
 
 model User {
-  id        String           @id @default(uuid())
-  email     String           @unique
-  password  String
-  firstName String
-  lastName  String
-  role      Role             @default(CUSTOMER)
-  refreshToken String?          // Hashed refresh token (null = logged out)
-  services  HostingService[]
-  invoices  Invoice[]
-  orders        Order[]
-  tickets       SupportTicket[]
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
+  id              String           @id @default(uuid())
+  email           String           @unique
+  password        String?          // Nullable for Google-only accounts
+  googleId        String?          @unique
+  firstName       String
+  lastName        String
+  role            Role             @default(CUSTOMER)
+  isSuspended     Boolean          @default(false)
+  emailVerifiedAt DateTime?
+  refreshToken    String?          // Hashed refresh token (null = logged out)
+  services        HostingService[]
+  invoices        Invoice[]
+  orders          Order[]
+  tickets         SupportTicket[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+model EmailVerification {
+  id             String    @id @default(uuid())
+  email          String    @unique
+  otpHash        String?   // SHA-256 hash of 6-digit OTP (cleared once verified)
+  proofTokenHash String?   // SHA-256 hash of single-use registration proof token
+  attempts       Int       @default(0)
+  lastSentAt     DateTime  @default(now())
+  expiresAt      DateTime  // OTP expiration (10 min)
+  proofExpiresAt DateTime? // Proof token expiration (15 min after OTP verification)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([expiresAt])
+}
+
+model PasswordReset {
+  id             String    @id @default(uuid())
+  email          String    @unique
+  otpHash        String?   // SHA-256 hash of 6-digit OTP (null if non-existent user or already verified)
+  proofTokenHash String?   // SHA-256 hash of single-use reset proof token
+  attempts       Int       @default(0)
+  lastSentAt     DateTime  @default(now())
+  expiresAt      DateTime  // OTP expiration (10 min)
+  proofExpiresAt DateTime? // Proof token expiration (15 min after OTP verification)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([expiresAt])
 }
 
 model HostingPlan {
@@ -72,16 +105,18 @@ model HostingPlan {
 }
 
 model HostingService {
-  id            String        @id @default(uuid())
-  userId        String
-  planId        String
-  domain        String
-  cpanelUsername String       @unique
-  status        ServiceStatus @default(PENDING)
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  plan          HostingPlan   @relation(fields: [planId], references: [id])
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id              String         @id @default(uuid())
+  userId          String
+  planId          String
+  serverId        String?
+  server          HostingServer? @relation(fields: [serverId], references: [id], onDelete: SetNull)
+  domain          String
+  accountUsername String         @unique
+  status          ServiceStatus  @default(PENDING)
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan            HostingPlan    @relation(fields: [planId], references: [id])
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 }
 
 model Invoice {
@@ -175,20 +210,220 @@ enum ServerHealthStatus {
   OFFLINE
 }
 
+// --- ENUMS FOR HOSTING INFRASTRUCTURE ---
+
+enum ProviderType {
+  HESTIACP
+  WHM_CPANEL
+  HESTIA
+  WHM
+  CPANEL
+  PROXMOX
+  OTHER
+}
+
+enum ServerType {
+  SHARED_HOSTING
+  VPS
+  DEDICATED
+  CLOUD
+}
+
+enum HypervisorType {
+  NONE
+  PROXMOX_VE
+  VIRTUALIZOR
+}
+
+enum ProxmoxGuestType {
+  qemu
+  lxc
+}
+
+enum VirtualizorApiMode {
+  ADMIN
+  ENDUSER
+}
+
+enum ServerStatus {
+  ACTIVE
+  MAINTENANCE
+  DISABLED
+  OFFLINE
+}
+
+enum ConnectionStatus {
+  CONNECTED
+  FAILED
+  UNKNOWN
+}
+
+enum HealthStatus {
+  HEALTHY
+  WARNING
+  CRITICAL
+  UNKNOWN
+}
+
+// --- SERVER GROUPS ---
+
+model ServerGroup {
+  id          String          @id @default(uuid())
+  name        String          @unique
+  description String?
+  region      String?
+  servers     HostingServer[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+// --- 1. EXTENDED HOSTING SERVER MODEL ---
+
 model HostingServer {
-  id                String             @id @default(uuid())
-  name              String
-  hostname          String             @unique
-  ipAddress         String
-  status            ServerHealthStatus @default(ONLINE)
-  accountsCount     Int                @default(0)
-  accountsLimit     Int                @default(250)
-  cpuUsagePct       Float              @default(0.0)
-  ramUsageGb        Float              @default(0.0)
-  storageUsageGb    Float              @default(0.0)
-  allocationEnabled Boolean            @default(true)
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
+  id                    String                   @id @default(uuid())
+  name                  String
+  hostname              String                   @unique
+  ipAddress             String?
+  publicIp              String?
+  apiPort               Int                      @default(8083)
+  verifySsl             Boolean                  @default(true)
+  nameservers           String[]                 @default(["ns1.serversalad.com", "ns2.serversalad.com"])
+  defaultPackage        String?                  @default("default")
+  description           String?
+  location              String?
+  operatingSystem       String?
+
+  // Provider and infrastructure configuration
+  providerType          ProviderType             @default(HESTIACP)
+  serverType            ServerType               @default(SHARED_HOSTING)
+  panelUrl              String?
+  apiEndpoint           String?
+  panelVersion          String?
+
+  // Optional Hypervisor Telemetry (non-secret metadata only in JSON)
+  hypervisorType        HypervisorType           @default(NONE)
+  hypervisorConfig      Json?
+
+  // Optional Server Group
+  serverGroupId         String?
+  serverGroup           ServerGroup?             @relation(fields: [serverGroupId], references: [id], onDelete: SetNull)
+
+  // Configured hardware capacity limits
+  cpuCores              Int?                     @default(8)
+  totalMemoryGB         Float?                   @default(64.0)
+  totalDiskGB           Float?                   @default(1000.0)
+  bandwidthLimitGB      Float?                   @default(10000.0)
+  maxHostingAccounts    Int?                     @default(100)
+
+  // Operational and health status
+  status                ServerStatus             @default(ACTIVE)
+  connectionStatus      ConnectionStatus         @default(UNKNOWN)
+  healthStatus          HealthStatus             @default(UNKNOWN)
+  allocationEnabled     Boolean                  @default(true)
+  lastConnectionTestAt  DateTime?
+  lastHealthCheckAt     DateTime?
+  decommissionedAt      DateTime?
+
+  // Preserved legacy fields for backward compatibility
+  accountsCount         Int                      @default(0)
+  accountsLimit         Int                      @default(100)
+  cpuUsagePct           Float                    @default(0.0)
+  ramUsageGb            Float                    @default(0.0)
+  storageUsageGb        Float                    @default(0.0)
+
+  // Relationships
+  credential            HostingServerCredential?
+  metrics               HostingServerMetric[]
+  syncLogs              HostingServerSyncLog[]
+  services              HostingService[]
+
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
+
+  @@index([status])
+  @@index([providerType])
+  @@index([hypervisorType])
+  @@index([serverGroupId])
+}
+
+// --- 2. SENSITIVE CREDENTIAL STORAGE (AES-256-GCM ENCRYPTED) ---
+
+model HostingServerCredential {
+  id                           String        @id @default(uuid())
+  hostingServerId              String        @unique
+  hostingServer                HostingServer @relation(fields: [hostingServerId], references: [id], onDelete: Restrict)
+
+  // Control Panel credentials (HestiaCP accessKey/secretKey or WHM username/apiToken)
+  apiAccessKeyEncrypted        String?       @db.Text
+  apiSecretEncrypted           String?       @db.Text
+  panelKeyPrefix               String?       // Safe masked preview only (e.g. "root" or "hest****")
+
+  // Hypervisor credentials (Proxmox tokenId/tokenSecret or Virtualizor apiKey/apiPass)
+  hypervisorAccessKeyEncrypted String?       @db.Text
+  hypervisorSecretEncrypted    String?       @db.Text
+  hypervisorKeyPrefix          String?       // Safe masked preview only
+
+  encryptionKeyVersion         String        @default("v1")
+  createdAt                    DateTime      @default(now())
+  updatedAt                    DateTime      @updatedAt
+
+  @@index([hostingServerId])
+}
+
+// --- 3. INFRASTRUCTURE METRICS TIME-SERIES SNAPSHOTS ---
+
+model HostingServerMetric {
+  id                    String        @id @default(uuid())
+  hostingServerId       String
+  hostingServer         HostingServer @relation(fields: [hostingServerId], references: [id], onDelete: Restrict)
+  cpuUsagePercent       Float?
+  memoryUsagePercent    Float?
+  diskUsagePercent      Float?
+  usedMemoryGB          Float?
+  usedDiskGB            Float?
+  uptimeSeconds         BigInt?
+  activeHostingAccounts Int?
+  activeWebDomains      Int?
+  recordedAt            DateTime      @default(now())
+  createdAt             DateTime      @default(now())
+
+  @@index([hostingServerId, recordedAt])
+  @@index([recordedAt])
+}
+
+// --- 4. SERVER SYNCHRONIZATION AND AUDIT LOGS ---
+
+model HostingServerSyncLog {
+  id              String        @id @default(uuid())
+  hostingServerId String
+  hostingServer   HostingServer @relation(fields: [hostingServerId], references: [id], onDelete: Restrict)
+  operation       String        // e.g. "CONNECTION_TEST", "HEALTH_CHECK", "METRIC_COLLECTION"
+  status          String        // "SUCCESS" | "FAILED"
+  message         String?       @db.Text
+  startedAt       DateTime      @default(now())
+  completedAt     DateTime?
+  createdAt       DateTime      @default(now())
+
+  @@index([hostingServerId, createdAt])
+  @@index([status])
+}
+
+// --- 5. ADMIN AUDIT LOGS ---
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String
+  actorEmail String?
+  actorRole  String?
+  action     String   // e.g. "SERVER_CREATED", "SERVER_UPDATED", "SERVER_ALLOCATION_TOGGLED"
+  entityType String   // e.g. "HostingServer"
+  entityId   String
+  metadata   Json?    // Strictly non-sensitive configuration diff / summary
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([action, createdAt])
+  @@index([actorId])
 }
 
 // 2. ORDERS

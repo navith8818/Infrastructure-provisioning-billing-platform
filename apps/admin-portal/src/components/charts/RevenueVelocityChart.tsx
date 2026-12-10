@@ -134,7 +134,7 @@ export const RevenueVelocityChart: React.FC<RevenueVelocityChartProps> = ({ data
         cancelledOrders: cancOrd,
         totalPayments: totalPay || totalOrd,
         averageOrderValue: aov,
-        growthPct: data?.growthPct ?? 14.8,
+          growthPct: data?.growthPct ?? 0,
         subtitle: 'Past 30 days daily billing settlement and order intake',
       };
     }

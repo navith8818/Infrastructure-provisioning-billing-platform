@@ -45,6 +45,7 @@ export const DashboardPage: React.FC = () => {
   useEffect(() => {
     loadLiveStats();
   }, [loadLiveStats]);
+  
 
   const handleRetryJob = async (jobId: string) => {
     await apiFetch(`/admin/provisioning/${jobId}/retry`, { method: 'POST' });
@@ -81,40 +82,16 @@ export const DashboardPage: React.FC = () => {
     );
   }
 
-  const { metrics, failingJob, analytics } = dashboardData;
+    const { metrics, failingJob, analytics } = dashboardData;
 
-  const ordersList = [
-    { id: '1', orderNumber: 'ORD-2026-1042', customerName: 'Alex Chen', productName: 'Web Hosting Essential', domain: 'frostykitchen.io', total: 0.0, status: 'COMPLETED' },
-    { id: '2', orderNumber: 'ORD-2026-1043', customerName: 'Sarah Jenkins', productName: 'Web Hosting Starter', domain: 'nordicbakeshop.se', total: 49.9, status: 'COMPLETED' },
-    { id: '3', orderNumber: 'ORD-2026-1044', customerName: 'Kavitha Patel', productName: 'Cloud VPS Standard', domain: 'spilltech.in', total: 24.9, status: 'AWAITING PAYMENT' },
-    { id: '4', orderNumber: 'ORD-2026-1045', customerName: 'Alex Chen', productName: 'Web Hosting Pro (Addon Instance)', domain: 'craftsalad.dev', total: 19.99, status: 'PAID' },
-  ];
+  // Real Database Receivers (Zero Mock Fallbacks)
+  const recentOrders = dashboardData.recentOrders || [];
+  const recentPayments = dashboardData.recentInvoices || [];
+  const highPriorityTickets = dashboardData.highPriorityTickets || [];
+  const recentAudit = dashboardData.recentActivityLogs || [];
 
-  const paymentsList = [
-    { id: '1', customerName: 'Alex Chen', provider: 'PayHere', transactionRef: 'ref-TRN-20260914-8892', invoiceNumber: 'INV-2026-0301', amount: 9.9, status: 'PAID' },
-    { id: '2', customerName: 'Sarah Jenkins', provider: 'Stripe', transactionRef: 'ch-30114b08-883', invoiceNumber: 'INV-2026-0302', amount: 49.9, status: 'PAID' },
-    { id: '3', customerName: 'Alex Chen', provider: 'PayHere', transactionRef: 'ref-TRN-20260914-1182', invoiceNumber: 'INV-2026-0303', amount: 29.99, status: 'PAID' },
-  ];
-
-  const ticketsList = [
-    { id: '1', ticketNumber: 'TICK-5012', priority: 'HIGH', subject: 'Requesting Imagick PHP extension enabled for WordPress', customerName: 'Alex Chen', assignedAgentName: 'Elena Rostova' },
-    { id: '2', ticketNumber: 'TICK-5011', priority: 'MEDIUM', subject: 'Inquiry regarding EU-compliant data processing agreement', customerName: 'Sarah Jenkins', assignedAgentName: 'Marcus Vance' },
-  ];
-
-  const activityList = [
-    { id: '1', action: 'SERVER ALLOCATION TOGGLED', timestamp: 'Nov 13, 2026, 01:21 PM', details: 'Allocations disabled for London UK-01', actor: 'Alex Rivera' },
-    { id: '2', action: 'SERVER ALLOCATION TOGGLED', timestamp: 'Nov 13, 2026, 01:21 PM', details: 'Allocations disabled for London UK-01', actor: 'Alex Rivera' },
-    { id: '3', action: 'SERVER ALLOCATION TOGGLED', timestamp: 'Nov 13, 2026, 01:19 PM', details: 'Allocations enabled for London UK-01', actor: 'Alex Rivera' },
-    { id: '4', action: 'SERVER ALLOCATION TOGGLED', timestamp: 'Nov 13, 2026, 01:19 PM', details: 'Allocations enabled for London UK-01', actor: 'Alex Rivera' },
-  ];
-
-  const recentOrders = dashboardData.recentOrders?.length ? dashboardData.recentOrders : ordersList;
-  const recentPayments = dashboardData.recentInvoices?.length ? dashboardData.recentInvoices : paymentsList;
-  const highPriorityTickets = dashboardData.highPriorityTickets?.length ? dashboardData.highPriorityTickets : ticketsList;
-  const recentAudit = dashboardData.recentActivityLogs?.length ? dashboardData.recentActivityLogs : activityList;
-
-  // Safe numerical calculation with thousands comma formatting for Card 8
-  const mtdRevenueValue = Number(metrics.mtdRevenue ?? 89.88);
+  // Safe numerical calculation for Revenue Card
+  const mtdRevenueValue = Number(metrics.mtdRevenue ?? 0);
   const formattedRevenueWithCommas = mtdRevenueValue.toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -153,110 +130,118 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. Top 8 Metrics Grid (2 Rows of 4 Cards) */}
+      {/* 2. Top 8 Metrics Grid (All Dynamic From Real DB) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
         <AdminMetricCard
           label="Total Customers"
-          value={metrics.totalCustomers ?? 4}
-          badge={{ text: '+12% MoM', variant: 'neutral' }}
+          value={metrics.totalCustomers ?? 0}
+          badge={{
+            text: `${(metrics.customerGrowthPct ?? 0) >= 0 ? '+' : ''}${metrics.customerGrowthPct ?? 0}% MoM`,
+            variant: (metrics.customerGrowthPct ?? 0) >= 0 ? 'positive' : 'negative',
+          }}
           onClick={() => router.push('/customers')}
         />
         <AdminMetricCard
           label="Active Services"
-          value={metrics.activeServices ?? 4}
-          badge={{ text: '100% SLA', variant: 'neutral' }}
+          value={metrics.activeServices ?? 0}
+          badge={{
+            text: `${metrics.activeServicesPct ?? 100}% Active`,
+            variant: 'neutral',
+          }}
           onClick={() => router.push('/services')}
         />
         <AdminMetricCard
           label="Infrastructure Nodes"
-          value={`${metrics.onlineServers ?? 4}/${metrics.totalServers ?? 5}`}
+          value={`${metrics.onlineServers ?? 0}/${metrics.totalServers ?? 0}`}
           badge={{
-            text: metrics.attentionServersCount > 0 ? `${metrics.attentionServersCount} Maintenance` : '3 Maintenance',
-            variant: 'neutral',
+            text: `${metrics.attentionServersCount ?? 0} Attention`,
+            variant: (metrics.attentionServersCount ?? 0) > 0 ? 'warning' : 'neutral',
           }}
           onClick={() => router.push('/servers')}
         />
         <AdminMetricCard
           label="Pending Orders"
-          value={metrics.pendingOrders ?? 1}
+          value={metrics.pendingOrders ?? 0}
           badge={{
-            text: metrics.pendingOrders > 0 ? `${metrics.pendingOrders} Pending` : '1 Pending',
-            variant: 'neutral',
+            text: `${metrics.pendingOrders ?? 0} Pending`,
+            variant: (metrics.pendingOrders ?? 0) > 0 ? 'warning' : 'neutral',
           }}
           onClick={() => router.push('/orders')}
         />
         <AdminMetricCard
           label="Unpaid Invoices"
-          value={metrics.unpaidInvoices ?? 1}
+          value={metrics.unpaidInvoices ?? 0}
           badge={{
-            text: metrics.unpaidInvoices > 0 ? `${metrics.unpaidInvoices} Due` : '1 Due',
-            variant: 'neutral',
+            text: `${metrics.unpaidInvoices ?? 0} Due`,
+            variant: (metrics.unpaidInvoices ?? 0) > 0 ? 'warning' : 'neutral',
           }}
           onClick={() => router.push('/invoices')}
         />
         <AdminMetricCard
           label="Open Tickets"
-          value={metrics.openTickets ?? 1}
+          value={metrics.openTickets ?? 0}
           badge={{
-            text: metrics.openTickets > 0 ? `${metrics.openTickets} Awaiting` : '1 Awaiting',
-            variant: 'neutral',
+            text: `${metrics.openTickets ?? 0} Awaiting`,
+            variant: (metrics.openTickets ?? 0) > 0 ? 'warning' : 'neutral',
           }}
           onClick={() => router.push('/tickets')}
         />
         <AdminMetricCard
           label="Provisioning Issues"
-          value={metrics.failingJobsCount ?? 1}
+          value={metrics.failingJobsCount ?? 0}
           badge={{
-            text: metrics.failingJobsCount > 0 ? 'Action Needed' : 'Action Needed',
-            variant: 'negative',
+            text: (metrics.failingJobsCount ?? 0) > 0 ? 'Action Needed' : 'Healthy',
+            variant: (metrics.failingJobsCount ?? 0) > 0 ? 'negative' : 'positive',
           }}
           onClick={() => router.push('/provisioning')}
         />
-
-        {/* Card 8: Revenue (MTD) with Comma formatting for number visibility */}
         <AdminMetricCard
           label="Revenue (MTD)"
           value={`LKR ${formattedRevenueWithCommas}`}
-          badge={{ text: '+14% MoM', variant: 'positive' }}
+          badge={{
+            text: `${(metrics.revenueGrowthPct ?? 0) >= 0 ? '+' : ''}${metrics.revenueGrowthPct ?? 0}% MoM`,
+            variant: (metrics.revenueGrowthPct ?? 0) >= 0 ? 'positive' : 'negative',
+          }}
           onClick={() => router.push('/payments')}
         />
       </div>
 
-      {/* 3. Critical Alert Banner */}
-      <div className="bg-rose-50 border border-rose-200/90 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="w-8 h-8 rounded-lg bg-rose-100 border border-rose-300 flex items-center justify-center text-rose-700 shrink-0 mt-0.5">
-            <AlertTriangle size={18} />
+      {/* 3. Critical Alert Banner: ONLY shown when a failing job actually exists */}
+      {failingJob && (
+        <div className="bg-rose-50 border border-rose-200/90 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-8 h-8 rounded-lg bg-rose-100 border border-rose-300 flex items-center justify-center text-rose-700 shrink-0 mt-0.5">
+              <AlertTriangle size={18} />
+            </div>
+            <div>
+              <h3 className="text-xs font-bold text-rose-900">
+                Provisioning Job Failed: {failingJob.jobCode} ({failingJob.serviceDomain})
+              </h3>
+              <p className="text-[11px] text-rose-700 mt-0.5">
+                {failingJob.errorMessage || 'Failure occurred during account creation. Idempotent retry is available.'}
+              </p>
+            </div>
           </div>
-          <div>
-            <h3 className="text-xs font-bold text-rose-900">
-              1 Provisioning Job Failed ({failingJob?.jobCode || 'JOB-1082'} for {failingJob?.serviceDomain || 'saladbistro.com'})
-            </h3>
-            <p className="text-[11px] text-rose-700 mt-0.5">
-              {failingJob?.errorMessage ||
-                'The server encountered a temporary communication timeout during account generation. Our technicians have been notified. Safe idempotent retry is available.'}
-            </p>
-          </div>
-        </div>
 
-        <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-          <AdminButton
-            variant="outline"
-            size="sm"
-            onClick={() => router.push('/provisioning')}
-          >
-            Inspect Error
-          </AdminButton>
-          <AdminButton
-            variant="danger"
-            size="sm"
-            icon={<RefreshCw size={13} />}
-            onClick={() => handleRetryJob(failingJob?.id || '1')}
-          >
-            Retry Job
-          </AdminButton>
+          <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+            <AdminButton
+              variant="outline"
+              size="sm"
+              onClick={() => router.push('/provisioning')}
+            >
+              Inspect Error
+            </AdminButton>
+            <AdminButton
+              variant="danger"
+              size="sm"
+              icon={<RefreshCw size={13} />}
+              onClick={() => handleRetryJob(failingJob.id)}
+            >
+              Retry Job
+            </AdminButton>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* 4. Advanced Interactive Analytics Charts */}
       <div className="space-y-6">
@@ -306,43 +291,49 @@ export const DashboardPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="divide-y divide-gray-100 text-xs overflow-x-auto">
-              {recentOrders.map((order: any) => (
-                <div
-                  key={order.id}
-                  onClick={() => router.push('/orders')}
-                  className="p-3.5 sm:px-4 flex items-center gap-4 sm:gap-6 min-w-[680px] hover:bg-gray-50/80 transition-colors cursor-pointer"
-                >
-                  {/* Expanded Space for Long Order Number */}
-                  <span className="w-32 sm:w-36 shrink-0 font-bold font-mono text-gray-900">
-                    {order.orderNumber}
-                  </span>
-                  <span className="w-32 sm:w-36 shrink-0 font-medium text-gray-900 truncate">
-                    {order.customerName}
-                  </span>
-                  <div className="text-[11px] text-gray-600 font-medium flex items-center gap-3 min-w-0 flex-1 truncate">
-                    <span className="truncate">{order.productName || order.items?.[0]?.productName}</span>
-                    <span className="font-mono text-gray-700 shrink-0">
-                      {order.domain || order.items?.[0]?.domain}
+                        <div className="divide-y divide-gray-100 text-xs overflow-x-auto">
+              {recentOrders.length === 0 ? (
+                <div className="p-6 text-center text-gray-400 text-xs">
+                  No orders recorded yet.
+                </div>
+              ) : (
+                recentOrders.map((order: any) => (
+                  <div
+                    key={order.id}
+                    onClick={() => router.push('/orders')}
+                    className="p-3.5 sm:px-4 flex items-center gap-4 sm:gap-6 min-w-[680px] hover:bg-gray-50/80 transition-colors cursor-pointer"
+                  >
+                    <span className="w-32 sm:w-36 shrink-0 font-bold font-mono text-gray-900">
+                      {order.orderNumber}
+                    </span>
+                    <span className="w-32 sm:w-36 shrink-0 font-medium text-gray-900 truncate">
+                      {order.customerName}
+                    </span>
+                    <div className="text-[11px] text-gray-600 font-medium flex items-center gap-3 min-w-0 flex-1 truncate">
+                      <span className="truncate">{order.customerEmail}</span>
+                      <span className="font-mono text-gray-400 shrink-0">
+                        {new Date(order.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                      </span>
+                    </div>
+
+                    <span className="w-32 shrink-0 text-right font-bold font-mono text-gray-900 text-sm">
+                      LKR{' '}
+                      {Number(order.total).toLocaleString('en-US', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </span>
+
+                    <span className="w-36 sm:w-44 shrink-0 text-right font-bold uppercase tracking-wider text-xs text-gray-900">
+                      {order.status?.replace(/_/g, ' ')}
                     </span>
                   </div>
-
-                  {/* Formatted Currency with Thousands Comma */}
-                  <span className="w-32 shrink-0 text-right font-bold font-mono text-gray-900 text-sm">
-                    LKR{' '}
-                    {Number(order.total).toLocaleString('en-US', {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </span>
-
-                  <span className="w-36 sm:w-44 shrink-0 text-right font-bold uppercase tracking-wider text-xs text-gray-900">
-                    {order.status?.replace(/_/g, ' ') || 'COMPLETED'}
-                  </span>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
+
+          
 
           {/* Recent Payments Card */}
           <div className="bg-white rounded-xl border border-gray-200/90 shadow-2xs overflow-hidden">

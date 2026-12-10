@@ -130,24 +130,24 @@ function RevealLayer({
   image,
   cursorX,
   cursorY,
+  isVisible,
 }: {
   image: string;
   cursorX: number;
   cursorY: number;
+  isVisible: boolean;
 }) {
-  const isHovered = cursorX !== -999 && cursorY !== -999;
-  const maskStyle = isHovered
-    ? `radial-gradient(circle ${SPOTLIGHT_RADIUS}px at ${cursorX}px ${cursorY}px, rgba(0,0,0,1) 0%, rgba(0,0,0,0.85) 45%, rgba(0,0,0,0.3) 70%, transparent 100%)`
-    : "none";
+  // Always keep the radial mask applied (NEVER switch to "none" while fading out)
+  const maskStyle = `radial-gradient(circle ${SPOTLIGHT_RADIUS}px at ${cursorX}px ${cursorY}px, rgba(0,0,0,1) 0%, rgba(0,0,0,0.85) 45%, rgba(0,0,0,0.3) 70%, transparent 100%)`;
 
   return (
     <div
-      className="absolute inset-0 bg-center bg-cover bg-no-repeat z-30 pointer-events-none transition-opacity duration-150"
+      className="absolute inset-0 bg-center bg-cover bg-no-repeat z-30 pointer-events-none transition-opacity duration-200"
       style={{
         backgroundImage: `url(${image})`,
         maskImage: maskStyle,
         WebkitMaskImage: maskStyle,
-        opacity: isHovered ? 1 : 0,
+        opacity: isVisible ? 1 : 0,
       }}
     />
   );
@@ -160,34 +160,58 @@ function RevealLayer({
  */
 function HeroSection() {
   const router = useRouter();
-  const [cursorPos, setCursorPos] = useState({ x: -999, y: -999 });
+  const heroRef = useRef<HTMLElement>(null);
+  const [cursorPos, setCursorPos] = useState({ x: -9999, y: -9999 });
+  const [isVisible, setIsVisible] = useState(false);
 
-  const mouse = useRef({ x: -999, y: -999 });
-  const smooth = useRef({ x: -999, y: -999 });
+  const mouse = useRef({ x: -9999, y: -9999 });
+  const smooth = useRef({ x: -9999, y: -9999 });
+  const activeRef = useRef(false);
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
+    const hideSpotlight = () => {
+      activeRef.current = false;
+      setIsVisible(false);
+    };
+
     const handleMouseMove = (e: MouseEvent) => {
-      mouse.current = { x: e.clientX, y: e.clientY };
-      if (smooth.current.x === -999) {
-        smooth.current = { x: e.clientX, y: e.clientY };
-        setCursorPos({ x: e.clientX, y: e.clientY });
+      const el = heroRef.current;
+      if (!el) return;
+
+      const rect = el.getBoundingClientRect();
+      const insideHero =
+        e.clientX >= rect.left &&
+        e.clientX <= rect.right &&
+        e.clientY >= rect.top &&
+        e.clientY <= rect.bottom;
+
+      if (!insideHero) {
+        if (activeRef.current) hideSpotlight();
+        return;
+      }
+
+      const relX = e.clientX - rect.left;
+      const relY = e.clientY - rect.top;
+      mouse.current = { x: relX, y: relY };
+
+      if (!activeRef.current) {
+        // Snap to entry point so spotlight doesn't jump across the screen
+        smooth.current = { x: relX, y: relY };
+        setCursorPos({ x: relX, y: relY });
+        activeRef.current = true;
+        setIsVisible(true);
       }
     };
 
-    const handleMouseLeave = () => {
-      mouse.current = { x: -999, y: -999 };
-      smooth.current = { x: -999, y: -999 };
-      setCursorPos({ x: -999, y: -999 });
-    };
-
     window.addEventListener("mousemove", handleMouseMove);
-    document.addEventListener("mouseleave", handleMouseLeave);
+    document.addEventListener("mouseleave", hideSpotlight);
+    window.addEventListener("blur", hideSpotlight);
 
     const update = () => {
-      if (smooth.current.x !== -999) {
-        smooth.current.x += (mouse.current.x - smooth.current.x) * 0.1;
-        smooth.current.y += (mouse.current.y - smooth.current.y) * 0.1;
+      if (activeRef.current) {
+        smooth.current.x += (mouse.current.x - smooth.current.x) * 0.12;
+        smooth.current.y += (mouse.current.y - smooth.current.y) * 0.12;
         setCursorPos({
           x: smooth.current.x,
           y: smooth.current.y,
@@ -200,7 +224,8 @@ function HeroSection() {
 
     return () => {
       window.removeEventListener("mousemove", handleMouseMove);
-      document.removeEventListener("mouseleave", handleMouseLeave);
+      document.removeEventListener("mouseleave", hideSpotlight);
+      window.removeEventListener("blur", hideSpotlight);
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, []);
@@ -212,6 +237,7 @@ function HeroSection() {
 
   return (
     <section
+      ref={heroRef}
       className="relative w-full overflow-hidden min-h-screen bg-[#0a0a0a]"
       style={{ height: "100dvh" }}
     >
@@ -222,7 +248,12 @@ function HeroSection() {
       />
 
       {/* Dynamic Cursor Spotlight Layer Revealing Illuminated Cables */}
-      <RevealLayer image={BG_IMAGE_2} cursorX={cursorPos.x} cursorY={cursorPos.y} />
+      <RevealLayer
+        image={BG_IMAGE_2}
+        cursorX={cursorPos.x}
+        cursorY={cursorPos.y}
+        isVisible={isVisible}
+      />
 
       {/* Center Hero Headline */}
       <div className="absolute top-[22%] left-0 right-0 flex flex-col items-center text-center px-5 pointer-events-none z-50">

@@ -16,16 +16,16 @@ export const PasswordStrengthMeter: React.FC<PasswordStrengthMeterProps> = ({
 
   const reqs = getPasswordRequirements(value);
 
-  const criteria = [
-    { label: '8+ characters', met: reqs.minLength },
-    { label: 'One uppercase letter (A-Z)', met: reqs.hasUppercase },
-    { label: 'One lowercase letter (a-z)', met: reqs.hasLowercase },
-    { label: 'One number (0-9)', met: reqs.hasNumber },
-    { label: 'One special character (@$!%*?&)', met: reqs.hasSpecialChar },
-  ];
+const criteria = [
+  { label: '8+ characters', met: reqs.minLength },
+  { label: 'One uppercase letter (A-Z)', met: reqs.hasUppercase },
+  { label: 'One lowercase letter (a-z)', met: reqs.hasLowercase },
+  { label: 'One number (0-9)', met: reqs.hasNumber },
+  { label: 'Special character (@$!%*?&)', met: reqs.hasSpecialChar },
+];
 
   return (
-    <div id="password-rules" className="mt-2 space-y-2">
+    <div id="password-rules" className="mt-2.5 space-y-2">
       {/* Strength Bar */}
       <div className="space-y-1">
         <div className="flex items-center gap-1.5">
@@ -38,34 +38,25 @@ export const PasswordStrengthMeter: React.FC<PasswordStrengthMeterProps> = ({
             />
           ))}
         </div>
-        <span className="text-[10px] text-white/40 block">
-          Strength: <span className="font-semibold text-white/70">{strength.label}</span>
+        <span className="text-[11px] text-white/45 block">
+          Strength: <span className="font-medium text-white/80">{strength.label}</span>
         </span>
       </div>
 
-      {/* Criteria Breakdown */}
+      {/* Criteria Breakdown (plain text, no dots or ticks) */}
       {showRequirements && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 pt-1.5 border-t border-white/5">
+        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 pt-1">
           {criteria.map((item) => (
-            <div
+            <li
               key={item.label}
-              className={`flex items-center gap-1.5 text-[10px] transition-colors ${
-                item.met ? 'text-emerald-400' : 'text-white/40'
+              className={`text-[11px] transition-colors ${
+                item.met ? 'text-white/85' : 'text-white/35'
               }`}
             >
-              <span
-                className={`w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8px] font-bold ${
-                  item.met
-                    ? 'bg-emerald-500/20 text-emerald-400'
-                    : 'bg-white/5 text-white/30'
-                }`}
-              >
-                {item.met ? '✓' : '•'}
-              </span>
-              <span>{item.label}</span>
-            </div>
+              {item.label}
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );

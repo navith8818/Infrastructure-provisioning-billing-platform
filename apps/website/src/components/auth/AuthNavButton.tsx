@@ -90,7 +90,7 @@ export const AuthNavButton: React.FC<AuthNavButtonProps> = ({
             {/* Actions: Manage & Log out */}
             <div className="space-y-2">
               <Link
-                href="http://localhost:3000"
+                href={`${process.env.NEXT_PUBLIC_CUSTOMER_PORTAL_URL || 'http://localhost:3000'}/dashboard`}
                 className="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-[#e8702a] hover:bg-[#d2611f] text-white text-xs font-bold transition-all shadow-lg shadow-[#e8702a]/20 hover:scale-[1.01] active:scale-95"
               >
                 <LayoutDashboard size={14} />

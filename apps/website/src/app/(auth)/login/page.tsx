@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AuthCard } from '@/components/auth/AuthCard';
-import { SocialAuthButton } from '@/components/auth/SocialAuthButton';
 import { AuthDivider } from '@/components/auth/AuthDivider';
 import { AuthAlert } from '@/components/auth/AuthAlert';
 import { FormInput } from '@/components/ui/FormInput';
@@ -14,6 +13,8 @@ import { Button } from '@/components/ui/Button';
 import { loginCustomer, getCurrentUser } from '@/lib/auth-api';
 import { useAuth } from '@/context/AuthContext';
 import { Loader2 } from 'lucide-react';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
+import { loginWithGoogle } from '@/lib/auth-api'; // merge into existing auth-api import
 
 export default function LoginPage() {
   const router = useRouter();
@@ -41,6 +42,15 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('reset') === 'success') {
+        setSuccessMessage('Password reset successfully. Sign in with your new password.');
+      }
+    }
+  }, []);
+
   // If a session exists, NEVER show the form — redirect immediately
   if (accessToken || hasSession) {
     return (
@@ -50,6 +60,49 @@ export default function LoginPage() {
       </div>
     );
   }
+
+    const STAFF_ROLES = ['ADMIN', 'OPERATIONAL_STAFF', 'SUPPORT_AGENT', 'BILLING_STAFF'];
+
+  const handleGoogleToken = async (idToken: string) => {
+    setErrorMessage('');
+    setSuccessMessage('');
+    setIsLoading(true);
+
+    try {
+      const result = await loginWithGoogle(idToken);
+      let redirectUrl = '/';
+
+      if (result.accessToken) {
+        setAccessToken(result.accessToken);
+        const profile = await getCurrentUser(result.accessToken);
+        if (profile) {
+          setUser(profile);
+          const displayName = `${profile.firstName} ${profile.lastName}`.trim();
+          localStorage.setItem('ss_user_name', displayName);
+
+          if (STAFF_ROLES.includes(profile.role)) {
+            redirectUrl =
+              process.env.NEXT_PUBLIC_ADMIN_PORTAL_URL || 'http://localhost:3001';
+          }
+        }
+      }
+
+      setSuccessMessage('Signed in with Google! Redirecting...');
+      setTimeout(() => {
+        if (redirectUrl.startsWith('http')) {
+          window.location.href = redirectUrl;
+        } else {
+          router.push(redirectUrl);
+        }
+      }, 400);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Google sign-in failed. Please try again.';
+      setErrorMessage(message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,11 +161,11 @@ export default function LoginPage() {
       }}
     >
       {/* Google Login */}
-      <SocialAuthButton
-        provider="Google"
-        text="Continue with Google"
-        onClick={handleGoogleLogin}
+      <GoogleSignInButton
+        onSuccessToken={handleGoogleToken}
+        onErrorMessage={(msg) => setErrorMessage(msg)}
         isLoading={isLoading}
+        text="continue_with"
       />
 
       {/* Divider */}

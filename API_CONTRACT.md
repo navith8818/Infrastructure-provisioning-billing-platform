@@ -308,7 +308,82 @@ Polls the 6 real-time provisioning steps.
 ---
 
 ## 4. Customer Portal Self-Service Endpoints
+### 4.1 Hosting Service Management `[LIVE / IMPLEMENTED]`
 
+#### `GET /customer/hosting/overview` `[LIVE / IMPLEMENTED]`
+Retrieves unified cloud hosting telemetry, server specifications, storage/bandwidth quotas, renewal schedule, and connected domains for the authenticated customer.
+
+- **Route:** `GET /customer/hosting/overview`
+- **Access:** `CUSTOMER` (Bearer JWT)
+- **Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "data": {
+    "plan": {
+      "id": "srv_785df5d6",
+      "name": "WEB HOSTING ESSENTIAL",
+      "tier": "Essential SSD NVMe",
+      "status": "ACTIVE",
+      "primaryDomain": "freshkitchen.io",
+      "serverHost": "cp1.serversalad.com",
+      "serverIp": "198.51.100.42",
+      "controlPanelPort": 8083,
+      "hestiaUsername": "usr_salad_84",
+      "renewalDate": "2026-11-15T00:00:00.000Z",
+      "renewalPrice": 9.99,
+      "billingCycle": "monthly",
+      "autoRenew": true,
+      "storageUsedGb": 8.4,
+      "storageTotalGb": 25.0,
+      "bandwidthUsedGb": 42.6,
+      "bandwidthTotalGb": 500.0,
+      "domainCount": 2,
+      "domainLimit": 5,
+      "websiteCount": 2,
+      "inodesUsed": 68420,
+      "inodesTotal": 250000,
+      "phpVersion": "8.3",
+      "availablePhpVersions": ["8.1", "8.2", "8.3", "8.4"],
+      "webServer": "Nginx + PHP-FPM",
+      "sslActive": true,
+      "dnsNameservers": ["ns1.serversalad.com", "ns2.serversalad.com"]
+    },
+    "websites": [
+      {
+        "id": "web_01",
+        "domain": "freshkitchen.io",
+        "status": "ACTIVE",
+        "isPrimary": true,
+        "sslActive": true,
+        "appType": "WordPress",
+        "appVersion": "6.9",
+        "phpVersion": "8.3",
+        "clusterNode": "cp1.serversalad.com",
+        "storageUsedMb": 3300,
+        "databaseCount": 1,
+        "emailCount": 2,
+        "createdAt": "2025-12-23T11:53:00.000Z"
+      },
+      {
+        "id": "web_02",
+        "domain": "craftsalad.dev",
+        "status": "ACTIVE",
+        "isPrimary": false,
+        "sslActive": true,
+        "appType": "PHP/Static",
+        "appVersion": "(Nginx FastCGI)",
+        "phpVersion": "8.3",
+        "clusterNode": "cp1.serversalad.com",
+        "storageUsedMb": 1200,
+        "databaseCount": 1,
+        "emailCount": 0,
+        "createdAt": "2026-01-13T16:15:00.000Z"
+      }
+    ]
+  }
+}
+```
 ### 4.1 Hosting Service Management `[PLANNED]`
 
 #### `GET /customer/hosting/plans`

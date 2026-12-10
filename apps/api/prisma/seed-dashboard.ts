@@ -4,7 +4,7 @@ import {
   Role,
   ServiceStatus,
   InvoiceStatus,
-  ServerHealthStatus,
+  ServerStatus,
   OrderStatus,
   TicketStatus,
   TicketPriority,
@@ -71,25 +71,26 @@ async function main() {
     const user = createdCustomers[i % createdCustomers.length];
     const plan = plans[i % plans.length];
     await prisma.hostingService.upsert({
-      where: { cpanelUsername: `saladusr${i}` },
+      where: { accountUsername: `saladusr${i}` },
       update: { planId: plan.id },
       create: {
         userId: user.id,
         planId: plan.id,
         domain: `clientproject${i}.lk`,
-        cpanelUsername: `saladusr${i}`,
+        accountUsername: `saladusr${i}`,
         status: ServiceStatus.ACTIVE,
       },
     });
   }
 
   // 4. Seed Infrastructure Nodes
+    // 4. Seed Infrastructure Nodes
   const nodes = [
-    { name: 'US-East WHM Cluster 01', host: 'node-us-east-1.serversalad.com', ip: '198.51.100.10', status: ServerHealthStatus.ONLINE, count: 184, limit: 250, cpu: 28.5, ram: 42.0, storage: 680.0, alloc: true },
-    { name: 'US-East WHM Cluster 02', host: 'node-us-east-2.serversalad.com', ip: '198.51.100.11', status: ServerHealthStatus.ONLINE, count: 210, limit: 250, cpu: 45.2, ram: 52.0, storage: 810.0, alloc: true },
-    { name: 'EU-Central KVM Node 01', host: 'node-eu-central-1.serversalad.com', ip: '198.51.100.20', status: ServerHealthStatus.ONLINE, count: 42, limit: 60, cpu: 18.0, ram: 28.0, storage: 320.0, alloc: true },
-    { name: 'AP-South WHM Cluster 01', host: 'node-ap-south-1.serversalad.com', ip: '198.51.100.30', status: ServerHealthStatus.ONLINE, count: 96, limit: 200, cpu: 32.1, ram: 38.0, storage: 490.0, alloc: true },
-    { name: 'US-West Maintenance Node', host: 'node-us-west-maint.serversalad.com', ip: '198.51.100.40', status: ServerHealthStatus.MAINTENANCE, count: 0, limit: 150, cpu: 4.5, ram: 8.0, storage: 80.0, alloc: false },
+    { name: 'US-East WHM Cluster 01', host: 'node-us-east-1.serversalad.com', ip: '198.51.100.10', status: ServerStatus.ACTIVE, count: 184, limit: 250, cpu: 28.5, ram: 42.0, storage: 680.0, alloc: true },
+    { name: 'US-East WHM Cluster 02', host: 'node-us-east-2.serversalad.com', ip: '198.51.100.11', status: ServerStatus.ACTIVE, count: 210, limit: 250, cpu: 45.2, ram: 52.0, storage: 810.0, alloc: true },
+    { name: 'EU-Central KVM Node 01', host: 'node-eu-central-1.serversalad.com', ip: '198.51.100.20', status: ServerStatus.ACTIVE, count: 42, limit: 60, cpu: 18.0, ram: 28.0, storage: 320.0, alloc: true },
+    { name: 'AP-South WHM Cluster 01', host: 'node-ap-south-1.serversalad.com', ip: '198.51.100.30', status: ServerStatus.ACTIVE, count: 96, limit: 200, cpu: 32.1, ram: 38.0, storage: 490.0, alloc: true },
+    { name: 'US-West Maintenance Node', host: 'node-us-west-maint.serversalad.com', ip: '198.51.100.40', status: ServerStatus.MAINTENANCE, count: 0, limit: 150, cpu: 4.5, ram: 8.0, storage: 80.0, alloc: false },
   ];
 
   for (const n of nodes) {
@@ -144,8 +145,11 @@ async function main() {
       if (o !== 1 || d >= 2) {
         await prisma.invoice.create({
           data: {
-            userId: firstUser.id,
+            invoiceNumber: `INV-${Date.now()}-${d}-${o}`,
+            customerId: firstUser.id,
             amount: amount,
+            paidAmount: amount,
+            outstandingBalance: 0.0,
             status: InvoiceStatus.PAID,
             dueDate: pointDate,
             paidAt: pointDate,
@@ -161,8 +165,11 @@ async function main() {
     const user = createdCustomers[i % createdCustomers.length];
     await prisma.invoice.create({
       data: {
-        userId: user.id,
+        invoiceNumber: `INV-${Date.now()}-UNPAID-${i}`,
+        customerId: user.id,
         amount: 4580.0,
+        paidAmount: 0.0,
+        outstandingBalance: 4580.0,
         status: InvoiceStatus.UNPAID,
         dueDate: new Date(Date.now() + i * 86400000),
       },

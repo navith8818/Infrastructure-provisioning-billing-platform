@@ -1,9 +1,9 @@
 // apps/admin-portal/src/components/charts/PackageDistributionChart.tsx
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { ArrowRight } from 'lucide-react';
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowRight } from "lucide-react";
 
 export interface PackageTierMetric {
   id: string;
@@ -25,52 +25,15 @@ interface PackageDistributionChartProps {
   data?: PackageDistributionSummary;
 }
 
-export const PackageDistributionChart: React.FC<PackageDistributionChartProps> = ({ data }) => {
+export const PackageDistributionChart: React.FC<
+  PackageDistributionChartProps
+> = ({ data }) => {
   const router = useRouter();
   const [hoveredTierId, setHoveredTierId] = useState<string | null>(null);
 
-  const defaultTiers: PackageTierMetric[] = [
-    {
-      id: 'tier-1',
-      name: 'Web Hosting Starter',
-      activeServicesCount: 1,
-      customerCount: 1,
-      sharePct: 38,
-      mrr: 10.0,
-      color: '#e8702a',
-    },
-    {
-      id: 'tier-2',
-      name: 'Web Hosting Essential',
-      activeServicesCount: 1,
-      customerCount: 1,
-      sharePct: 38,
-      mrr: 15.0,
-      color: '#3b82f6',
-    },
-    {
-      id: 'tier-3',
-      name: 'Web Hosting Pro',
-      activeServicesCount: 0,
-      customerCount: 0,
-      sharePct: 0,
-      mrr: 0.0,
-      color: '#10b981',
-    },
-    {
-      id: 'tier-4',
-      name: 'Cloud VPS Standard',
-      activeServicesCount: 1,
-      customerCount: 1,
-      sharePct: 25,
-      mrr: 24.0,
-      color: '#8b5cf6',
-    },
-  ];
-
-  const tiers = data?.tiers && data.tiers.length > 0 ? data.tiers : defaultTiers;
-  const totalActive = data?.totalActiveServices ?? 4;
-  const totalMrr = data?.totalMonthlyMrr ?? 44.0;
+  const tiers = data?.tiers || [];
+  const totalActive = data?.totalActiveServices ?? 0;
+  const totalMrr = data?.totalMonthlyMrr ?? 0.0;
 
   const size = 152;
   const strokeWidth = 20;
@@ -105,7 +68,7 @@ export const PackageDistributionChart: React.FC<PackageDistributionChartProps> =
         </div>
 
         <button
-          onClick={() => router.push('/packages')}
+          onClick={() => router.push("/packages")}
           className="text-xs font-semibold text-[#e8702a] hover:underline flex items-center gap-1 shrink-0 cursor-pointer pt-0.5"
         >
           <span>Packages</span>
@@ -146,7 +109,7 @@ export const PackageDistributionChart: React.FC<PackageDistributionChartProps> =
                   className="transition-all duration-300 cursor-pointer"
                   onMouseEnter={() => setHoveredTierId(slice.id)}
                   onMouseLeave={() => setHoveredTierId(null)}
-                  onClick={() => router.push('/packages')}
+                  onClick={() => router.push("/packages")}
                 />
               );
             })}
@@ -173,11 +136,11 @@ export const PackageDistributionChart: React.FC<PackageDistributionChartProps> =
               key={tier.id}
               onMouseEnter={() => setHoveredTierId(tier.id)}
               onMouseLeave={() => setHoveredTierId(null)}
-              onClick={() => router.push('/packages')}
+              onClick={() => router.push("/packages")}
               className={`px-3 py-2 rounded-xl transition-all cursor-pointer flex items-center justify-between border ${
                 isHovered
-                  ? 'bg-[#fcf5f1]/60 border-[#e8702a]/30 shadow-2xs'
-                  : 'border-gray-100/90 bg-[#fafafa]/60 hover:bg-white hover:border-gray-200'
+                  ? "bg-[#fcf5f1]/60 border-[#e8702a]/30 shadow-2xs"
+                  : "border-gray-100/90 bg-[#fafafa]/60 hover:bg-white hover:border-gray-200"
               }`}
             >
               {/* Left Column: Indicator dot, plan name, account count */}
@@ -192,10 +155,12 @@ export const PackageDistributionChart: React.FC<PackageDistributionChartProps> =
                   </span>
                   <div className="text-[11px] text-gray-500 font-medium font-mono flex items-center gap-4">
                     <span>
-                      {tier.activeServicesCount} {tier.activeServicesCount === 1 ? 'account' : 'accounts'}
+                      {tier.activeServicesCount}{" "}
+                      {tier.activeServicesCount === 1 ? "account" : "accounts"}
                     </span>
                     <span>
-                      {tier.customerCount} {tier.customerCount === 1 ? 'client' : 'clients'}
+                      {tier.customerCount}{" "}
+                      {tier.customerCount === 1 ? "client" : "clients"}
                     </span>
                   </div>
                 </div>
@@ -205,7 +170,9 @@ export const PackageDistributionChart: React.FC<PackageDistributionChartProps> =
               <div className="text-right shrink-0">
                 <div className="font-bold text-gray-900 font-mono text-sm">
                   LKR {tier.mrr.toFixed(2)}
-                  <span className="text-[10px] font-normal text-gray-400 ml-0.5">/mo</span>
+                  <span className="text-[10px] font-normal text-gray-400 ml-0.5">
+                    /mo
+                  </span>
                 </div>
                 <div className="text-[11px] text-gray-500 font-medium font-mono">
                   {tier.sharePct}% share
@@ -219,7 +186,10 @@ export const PackageDistributionChart: React.FC<PackageDistributionChartProps> =
       {/* Footer: Total MRR Sum */}
       <div className="pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500 font-medium">
         <span>
-          Platform MRR: <strong className="text-gray-900 font-bold font-mono">LKR {totalMrr.toFixed(2)}</strong>
+          Platform MRR:{" "}
+          <strong className="text-gray-900 font-bold font-mono">
+            LKR {totalMrr.toFixed(2)}
+          </strong>
         </span>
         <span className="font-mono">{totalActive} active</span>
       </div>

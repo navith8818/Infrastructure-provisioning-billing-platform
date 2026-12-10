@@ -9,21 +9,28 @@ interface SiteShellProps {
   children: React.ReactNode;
 }
 
-// Auth routes where the public header & footer must be hidden
-const AUTH_ROUTES = ['/login', '/register', '/logout', '/forgot-password', '/reset-password'];
+// Routes where the public Header, Footer, and outer <main> should NOT render
+const EXCLUDED_ROUTES = [
+  '/login',
+  '/register',
+  '/logout',
+  '/forgot-password',
+  '/reset-password',
+  '/order',
+];
 
 export function SiteShell({ header, footer, children }: SiteShellProps) {
   const pathname = usePathname();
-  const isAuthPage = AUTH_ROUTES.some(
+  const isExcluded = EXCLUDED_ROUTES.some(
     (route) => pathname === route || pathname?.startsWith(`${route}/`)
   );
 
-  // On Auth pages: render only the auth layout (no public Header or Footer)
-  if (isAuthPage) {
+  // Auth & Order pages: render ONLY children (avoids duplicate Header, Footer, and nested <main>)
+  if (isExcluded) {
     return <>{children}</>;
   }
 
-  // On Public pages: render Header, main content, and Footer
+  // Public marketing pages: render full Header, main content, and Footer
   return (
     <>
       {header}

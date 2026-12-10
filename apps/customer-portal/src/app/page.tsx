@@ -1,7 +1,7 @@
-export default function Home() {
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center p-24">
-      <h1 className="text-4xl font-bold">Customer Portal</h1>
-    </div>
-  );
+
+
+export default function HomePage() {
+  return <div>
+    <h1>cusomer portal</h1>
+  </div>;
 }

@@ -2,6 +2,17 @@
   fullName: string;
   email: string;
   password: string;
+  verificationProofToken: string;
+}
+
+export interface SendOtpResponse {
+  message: string;
+  cooldownSeconds: number;
+}
+
+export interface VerifyOtpResponse {
+  verified: boolean;
+  verificationProofToken: string;
 }
 
 export interface LoginRequest {
@@ -35,7 +46,67 @@ export interface UserProfile {
   role: string;
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
+
+export async function sendRegistrationOtp(email: string): Promise<SendOtpResponse> {
+  const response = await fetch(`${API_BASE_URL}/auth/register/send-otp`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-Client-Version': '2.0.0',
+    },
+    body: JSON.stringify({ email: email.trim().toLowerCase() }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    let errorMsg = 'Unable to send verification code. Please try again.';
+    if (Array.isArray(data.message)) {
+      errorMsg = data.message.join('. ');
+    } else if (data.message) {
+      errorMsg = data.message;
+    }
+    throw new Error(errorMsg);
+  }
+
+  return data;
+}
+
+export async function verifyRegistrationOtp(
+  email: string,
+  otp: string,
+): Promise<VerifyOtpResponse> {
+  const response = await fetch(`${API_BASE_URL}/auth/register/verify-otp`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-Client-Version': '2.0.0',
+    },
+    body: JSON.stringify({
+      email: email.trim().toLowerCase(),
+      otp: otp.trim(),
+    }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    let errorMsg = 'Invalid or expired verification code.';
+    if (Array.isArray(data.message)) {
+      errorMsg = data.message.join('. ');
+    } else if (data.message) {
+      errorMsg = data.message;
+    }
+    throw new Error(errorMsg);
+  }
+
+  return data;
+}
 
 export async function registerCustomer(payload: RegisterRequest): Promise<RegisterResponse> {
   const nameParts = payload.fullName.trim().split(' ');
@@ -43,11 +114,12 @@ export async function registerCustomer(payload: RegisterRequest): Promise<Regist
   const lastName = nameParts.slice(1).join(' ') || firstName;
 
   // NestJS RegisterDto requires: firstName, lastName, email, password
-  const requestBody = {
+    const requestBody = {
     firstName,
     lastName,
     email: payload.email.trim().toLowerCase(),
     password: payload.password,
+    verificationProofToken: payload.verificationProofToken,
   };
 
   const response = await fetch(`${API_BASE_URL}/auth/register`, {
@@ -182,4 +254,141 @@ export async function logoutUser(): Promise<void> {
   } catch (error) {
     console.error('Logout error:', error);
   }
+}
+
+export interface VerifyResetOtpResponse {
+  verified: boolean;
+  resetProofToken: string;
+}
+
+export interface ResetPasswordResponse {
+  message: string;
+}
+
+export async function sendPasswordResetOtp(email: string): Promise<SendOtpResponse> {
+  const response = await fetch(`${API_BASE_URL}/auth/forgot-password/send-otp`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-Client-Version': '2.0.0',
+    },
+    body: JSON.stringify({ email: email.trim().toLowerCase() }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    let errorMsg = 'Unable to send reset code. Please try again.';
+    if (Array.isArray(data.message)) {
+      errorMsg = data.message.join('. ');
+    } else if (data.message) {
+      errorMsg = data.message;
+    }
+    throw new Error(errorMsg);
+  }
+
+  return data;
+}
+
+export async function verifyPasswordResetOtp(
+  email: string,
+  otp: string,
+): Promise<VerifyResetOtpResponse> {
+  const response = await fetch(`${API_BASE_URL}/auth/forgot-password/verify-otp`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-Client-Version': '2.0.0',
+    },
+    body: JSON.stringify({
+      email: email.trim().toLowerCase(),
+      otp: otp.trim(),
+    }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    let errorMsg = 'Invalid or expired reset code.';
+    if (Array.isArray(data.message)) {
+      errorMsg = data.message.join('. ');
+    } else if (data.message) {
+      errorMsg = data.message;
+    }
+    throw new Error(errorMsg);
+  }
+
+  return data;
+}
+
+export async function resetPassword(payload: {
+  email: string;
+  resetProofToken: string;
+  newPassword: string;
+}): Promise<ResetPasswordResponse> {
+  const response = await fetch(`${API_BASE_URL}/auth/forgot-password/reset`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-Client-Version': '2.0.0',
+    },
+    body: JSON.stringify({
+      email: payload.email.trim().toLowerCase(),
+      resetProofToken: payload.resetProofToken,
+      newPassword: payload.newPassword,
+    }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    let errorMsg = 'Unable to reset password. Please try again.';
+    if (Array.isArray(data.message)) {
+      errorMsg = data.message.join('. ');
+    } else if (data.message) {
+      errorMsg = data.message;
+    }
+    throw new Error(errorMsg);
+  }
+
+  return data;
+}
+
+export async function loginWithGoogle(credential: string): Promise<LoginResponse> {
+  const isJwt = credential.split('.').length === 3;
+  const bodyPayload = isJwt ? { idToken: credential } : { accessToken: credential };
+
+  const response = await fetch(`${API_BASE_URL}/auth/google`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-Client-Version': '2.0.0',
+    },
+    body: JSON.stringify(bodyPayload),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    let errorMsg = 'Google sign-in failed. Please try again.';
+    if (Array.isArray(data.message)) {
+      errorMsg = data.message.join('. ');
+    } else if (data.message) {
+      errorMsg = data.message;
+    }
+    throw new Error(errorMsg);
+  }
+
+  if (typeof document !== 'undefined') {
+    document.cookie = 'ss_auth=1; path=/; max-age=604800; SameSite=Lax';
+  }
+  return data;
 }

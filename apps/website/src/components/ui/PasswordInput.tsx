@@ -5,11 +5,13 @@ import { Eye, EyeOff } from 'lucide-react';
 
 interface PasswordInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
   label: string;
+  labelAction?: React.ReactNode;
   error?: string;
 }
 
 export const PasswordInput: React.FC<PasswordInputProps> = ({
   label,
+  labelAction,
   error,
   className = '',
   id,
@@ -26,6 +28,7 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
       >
         {label}
       </label>
+      {labelAction}
       <div className="relative">
         <input
           id={inputId}

@@ -13,7 +13,7 @@ export interface PasswordRequirements {
   hasSpecialChar: boolean;
 }
 
-export const PASSWORD_COMPLEXITY_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/;
+export const PASSWORD_COMPLEXITY_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/;
 
 export function getPasswordRequirements(pwd: string): PasswordRequirements {
   return {
@@ -42,28 +42,23 @@ export function validatePassword(pwd: string): { isValid: boolean; error: string
   if (!/(?=.*\d)/.test(pwd)) {
     return { isValid: false, error: 'Password must contain at least one number.' };
   }
-  if (!/(?=.*[@$!%*?&])/.test(pwd)) {
-    return { isValid: false, error: 'Password must contain at least one special character (@$!%*?&).' };
-  }
   return { isValid: true, error: null };
 }
 
 export function calculatePasswordStrength(pwd: string): PasswordStrength {
-
   if (!pwd) return { score: 0, label: '', color: 'bg-white/10' };
 
   const reqs = getPasswordRequirements(pwd);
 
   let score = 0;
-  
   if (reqs.minLength) score++;
   if (reqs.hasUppercase && reqs.hasLowercase) score++;
   if (reqs.hasNumber) score++;
   if (reqs.hasSpecialChar) score++;
 
-  if (score <= 1) return { score: 1, label: 'Weak', color: 'bg-rose-500' };
-  if (score === 2) return { score: 2, label: 'Fair', color: 'bg-amber-500' };
-  if (score === 3) return { score: 3, label: 'Good', color: 'bg-[#e8702a]' };
-  
-  return { score: 4, label: 'Strong', color: 'bg-emerald-500' };
+  if (score <= 1) return { score: 1, label: 'Weak', color: 'bg-white/30' };
+  if (score === 2) return { score: 2, label: 'Fair', color: 'bg-white/50' };
+  if (score === 3) return { score: 3, label: 'Good', color: 'bg-white/75' };
+
+  return { score: 4, label: 'Strong', color: 'bg-white' };
 }
