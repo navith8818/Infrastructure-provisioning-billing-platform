@@ -1,6 +1,7 @@
+// apps/admin-portal/src/lib/api.ts
 import { refreshAdminToken } from './auth-api';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 let inMemoryAccessToken: string | null = null;
 
@@ -13,27 +14,30 @@ export function getApiAccessToken(): string | null {
 }
 
 export async function apiFetch<T>(
-    path: string,
-    options: RequestInit = {}
+  path: string,
+  options: RequestInit = {},
 ): Promise<T> {
-
   const headers = new Headers(options.headers || {});
-
   headers.set('Content-Type', 'application/json');
   headers.set('Accept', 'application/json');
   headers.set('X-Client-Version', '2.0.0');
+  headers.set('X-Portal-Scope', 'ADMIN_PORTAL');
 
-  // Attach access token to every outgoing request
   if (inMemoryAccessToken) {
     headers.set('Authorization', `Bearer ${inMemoryAccessToken}`);
   }
+
   let response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     headers,
-    credentials: 'include', // Sends HttpOnly adminRefreshToken cookie
+    credentials: 'include',
   });
-  // Handle token expiry: attempt one silent refresh and retry
-  if (response.status === 401 && !path.includes('/admin/auth/login') && !path.includes('/admin/auth/refresh')) {
+
+  if (
+    response.status === 401 &&
+    !path.includes('/auth/staff/login') &&
+    !path.includes('/auth/refresh')
+  ) {
     const freshToken = await refreshAdminToken();
     if (freshToken) {
       setApiAccessToken(freshToken);
@@ -46,13 +50,18 @@ export async function apiFetch<T>(
     } else {
       setApiAccessToken(null);
       if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-        window.location.href = '/login';
+        window.location.href = '/login?reason=revoked';
       }
     }
   }
+
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.message || `Request failed with status ${response.status}`);
+    const msg = Array.isArray(errorData.message)
+      ? errorData.message.join('. ')
+      : errorData.message || `Request failed with status ${response.status}`;
+    throw new Error(msg);
   }
+
   return response.json();
 }

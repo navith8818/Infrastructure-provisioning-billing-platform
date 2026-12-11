@@ -1,52 +1,24 @@
 // apps/api/src/admin/admin.controller.ts
-import {
-  Controller,
-  Get,
-  Post,
-  Patch,
-  Body,
-  Param,
-  UseGuards,
-  ForbiddenException,
-  Req,
-} from '@nestjs/common';
+import { Controller, Get, Post, Param } from '@nestjs/common';
+import { PortalScope } from '@prisma/client';
 import { AdminService } from './admin.service.js';
-import { AdminGuard } from '../common/guards/admin.guard.js';
-import { CreateStaffDto } from './dto/create-staff.dto.js';
-import type { AuthenticatedStaffRequest } from './auth/admin-auth.controller.js';
+import { RequirePortal } from '../authorization/decorators/portal.decorator.js';
+import { RequirePermissions } from '../authorization/decorators/permissions.decorator.js';
 
 @Controller('admin')
-@UseGuards(AdminGuard)
+@RequirePortal(PortalScope.ADMIN_PORTAL)
 export class AdminController {
-  constructor(private adminService: AdminService) {}
+  constructor(private readonly adminService: AdminService) {}
 
   @Get('dashboard/stats')
+  @RequirePermissions('dashboard.read')
   async getDashboardStats() {
     return this.adminService.getDashboardStats();
   }
 
   @Post('provisioning/:id/retry')
+  @RequirePermissions('provisioning.retry')
   async retryProvisioningJob(@Param('id') id: string) {
     return this.adminService.retryProvisioningJob(id);
-  }
-
- 
-
-  @Get('staff')
-  async getStaffMembers() {
-    return this.adminService.getStaffMembers();
-  }
-
-  @Post('staff')
-  async createStaff(
-    @Body() dto: CreateStaffDto,
-    @Req() req: AuthenticatedStaffRequest,
-  ) {
-    if (req.user.role !== 'ADMIN') {
-      throw new ForbiddenException(
-        'Only Super Administrators can provision staff accounts',
-      );
-    }
-    return this.adminService.createStaff(dto);
   }
 }

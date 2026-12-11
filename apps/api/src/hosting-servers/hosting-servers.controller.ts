@@ -8,12 +8,14 @@ import {
   Body,
   Param,
   Query,
-  Req,
-  UseGuards,
-  ForbiddenException,
 } from '@nestjs/common';
-import { AdminGuard } from '../common/guards/admin.guard.js';
-import { HostingServersService, AdminActor } from './hosting-servers.service.js';
+import { PortalScope, Role } from '@prisma/client';
+import { RequirePortal } from '../authorization/decorators/portal.decorator.js';
+import { Roles } from '../authorization/decorators/roles.decorator.js';
+import { RequirePermissions } from '../authorization/decorators/permissions.decorator.js';
+import { CurrentUser } from '../authorization/decorators/current-user.decorator.js';
+import type { AuthContext } from '../authorization/auth-context.interface.js';
+import { HostingServersService } from './hosting-servers.service.js';
 import { HostingServersMetricsService } from './hosting-servers-metrics.service.js';
 import { ServerStatusMonitorService } from './server-status-monitor.service.js';
 import {
@@ -26,126 +28,103 @@ import {
 import { RecordServerMetricDto } from './dto/record-server-metric.dto.js';
 import { ServerMetricQueryDto } from './dto/server-metric-query.dto.js';
 
-interface AuthenticatedAdminRequest {
-  user: AdminActor;
-}
-
-const INFRA_WRITE_ROLES = new Set(['ADMIN', 'OPERATIONAL_STAFF']);
-
 @Controller(['admin/servers', 'admin/hosting-servers'])
-@UseGuards(AdminGuard)
+@RequirePortal(PortalScope.ADMIN_PORTAL)
 export class HostingServersController {
   constructor(
-    private serversService: HostingServersService,
-    private metricsService: HostingServersMetricsService,
-    private statusMonitor: ServerStatusMonitorService,
+    private readonly serversService: HostingServersService,
+    private readonly metricsService: HostingServersMetricsService,
+    private readonly statusMonitor: ServerStatusMonitorService,
   ) {}
 
-  private assertCanManageInfrastructure(user: AdminActor) {
-    if (!user?.role || !INFRA_WRITE_ROLES.has(user.role)) {
-      throw new ForbiddenException(
-        'Administrator or Operational Staff role required for server management',
-      );
-    }
-  }
-
   @Get()
+  @RequirePermissions('servers.read')
   async getAllServers() {
     return this.serversService.getAllServers();
   }
 
   @Get('groups')
+  @RequirePermissions('server_groups.read')
   async getServerGroups() {
     return this.serversService.getServerGroups();
   }
 
   @Get('status-events')
+  @RequirePermissions('servers.read')
   getStatusEvents(@Query('since') since?: string) {
     return this.statusMonitor.getEventsSince(since);
   }
 
   @Post('test-connection')
-  async testPanelConnection(
-    @Body() dto: TestPanelConnectionDto,
-    @Req() req: AuthenticatedAdminRequest,
-  ) {
-    this.assertCanManageInfrastructure(req.user);
+  @Roles(Role.ADMIN)
+  @RequirePermissions('servers.manage')
+  async testPanelConnection(@Body() dto: TestPanelConnectionDto) {
     return this.serversService.testPanelConnectionPayload(dto);
   }
 
   @Post('test-hypervisor')
-  async testHypervisor(
-    @Body() dto: TestHypervisorConnectionDto,
-    @Req() req: AuthenticatedAdminRequest,
-  ) {
-    this.assertCanManageInfrastructure(req.user);
+  @Roles(Role.ADMIN)
+  @RequirePermissions('servers.manage')
+  async testHypervisor(@Body() dto: TestHypervisorConnectionDto) {
     return this.serversService.testHypervisorPayload(dto);
   }
 
   @Get(':id')
+  @RequirePermissions('servers.read')
   async getServerById(@Param('id') id: string) {
     return this.serversService.getServerById(id);
   }
 
   @Post()
+  @Roles(Role.ADMIN)
+  @RequirePermissions('servers.manage')
   async createServer(
     @Body() dto: CreateServerDto,
-    @Req() req: AuthenticatedAdminRequest,
+    @CurrentUser() actor: AuthContext,
   ) {
-    this.assertCanManageInfrastructure(req.user);
-    return this.serversService.createServer(dto, req.user);
+    return this.serversService.createServer(dto, actor);
   }
 
   @Patch(':id')
+  @Roles(Role.ADMIN)
+  @RequirePermissions('servers.manage')
   async updateServer(
     @Param('id') id: string,
     @Body() dto: UpdateServerDto,
-    @Req() req: AuthenticatedAdminRequest,
+    @CurrentUser() actor: AuthContext,
   ) {
-    this.assertCanManageInfrastructure(req.user);
-    return this.serversService.updateServer(id, dto, req.user);
+    return this.serversService.updateServer(id, dto, actor);
   }
 
-    @Delete(':id')
+  @Delete(':id')
+  @Roles(Role.ADMIN)
+  @RequirePermissions('servers.delete')
   async removeServer(
     @Param('id') id: string,
-    @Req() req: AuthenticatedAdminRequest,
+    @CurrentUser() actor: AuthContext,
   ) {
-    if (req.user.role !== 'ADMIN') {
-      throw new ForbiddenException(
-        'Administrator role required to remove a server',
-      );
-    }
-    return this.serversService.removeServer(id, req.user);
+    return this.serversService.removeServer(id, actor);
   }
 
   @Patch(':id/allocation')
+  @RequirePermissions('server_groups.manage')
   async toggleAllocation(
     @Param('id') id: string,
-    @Req() req: AuthenticatedAdminRequest,
+    @CurrentUser() actor: AuthContext,
     @Body() dto: ToggleAllocationDto,
   ) {
-    this.assertCanManageInfrastructure(req.user);
-    return this.serversService.toggleAllocation(
-      id,
-      req.user,
-      dto?.allocationEnabled,
-    );
+    return this.serversService.toggleAllocation(id, actor, dto?.allocationEnabled);
   }
 
   @Post(':id/test-connection')
-  async testSavedConnection(
-    @Param('id') id: string,
-    @Req() req: AuthenticatedAdminRequest,
-  ) {
-    this.assertCanManageInfrastructure(req.user);
+  @Roles(Role.ADMIN)
+  @RequirePermissions('servers.manage')
+  async testSavedConnection(@Param('id') id: string) {
     return this.serversService.testSavedServerConnection(id);
   }
 
-  /**
-   * Unified live metrics (Proxmox VE / Virtualizor / HestiaCP fallback) with 45s TTL cache
-   */
   @Get(':id/metrics')
+  @RequirePermissions('servers.read')
   async getLiveMetrics(
     @Param('id') id: string,
     @Query('refresh') refresh?: string,
@@ -153,10 +132,8 @@ export class HostingServersController {
     return this.metricsService.getLiveNormalizedMetrics(id, refresh === 'true');
   }
 
-  /**
-   * Preserved historical time-series endpoint for charts
-   */
   @Get(':id/metrics/history')
+  @RequirePermissions('servers.read')
   async getHistoricalMetrics(
     @Param('id') id: string,
     @Query() query: ServerMetricQueryDto,
@@ -165,14 +142,12 @@ export class HostingServersController {
   }
 
   @Post(':id/metrics')
+  @Roles(Role.ADMIN)
+  @RequirePermissions('servers.manage')
   async recordMetric(
     @Param('id') id: string,
     @Body() dto: RecordServerMetricDto,
-    @Req() req: AuthenticatedAdminRequest,
   ) {
-    this.assertCanManageInfrastructure(req.user);
     return this.metricsService.recordMetric(id, dto);
   }
-
-  
 }

@@ -1,3 +1,4 @@
+// apps/api/src/admin/auth/admin-auth.controller.ts
 import {
   Controller,
   Post,
@@ -5,106 +6,104 @@ import {
   Body,
   Res,
   Req,
-  UseGuards,
+  HttpCode,
+  HttpStatus,
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Response, Request } from 'express';
-import type { Role } from '@prisma/client';
-import { AdminAuthService } from './admin-auth.service.js';
-import { AdminLoginDto } from './dto/admin-login.dto.js';
-import { AdminGuard } from '../../common/guards/admin.guard.js';
+import { PortalScope } from '@prisma/client';
 import { Throttle } from '@nestjs/throttler';
+import { AuthService } from '../../auth/auth.service.js';
+import { AdminLoginDto } from './dto/admin-login.dto.js';
+import { Public } from '../../authorization/decorators/public.decorator.js';
+import { RequirePortal } from '../../authorization/decorators/portal.decorator.js';
+import { CurrentUser } from '../../authorization/decorators/current-user.decorator.js';
+import type { AuthContext } from '../../authorization/auth-context.interface.js';
 
 const ADMIN_COOKIE_NAME = 'adminRefreshToken';
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface AuthenticatedStaffRequest extends Request {
-  user: {
-    sub: string;
-    email: string;
-    role: Role;
-    realm?: string;
-  };
+  user: AuthContext;
 }
 
 @Controller('admin/auth')
-export class AdminAuthController{
+export class AdminAuthController {
+  constructor(private readonly authService: AuthService) {}
 
-    constructor(private adminAuthService: AdminAuthService) {}
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('login')
+  async login(
+    @Body() dto: AdminLoginDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.staffLogin(dto, {
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
 
-    @Throttle({ default: { limit: 5, ttl: 60000 } }) // Max 5 login attempts per minute
-    @Post('login')
-    async login(
-        @Body() dto: AdminLoginDto,
-        @Res({ passthrough: true }) res: Response,
-    ) {
-        const result = await this.adminAuthService.login(dto);
+    res.cookie(ADMIN_COOKIE_NAME, result.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: SEVEN_DAYS_MS,
+    });
 
-        // Set isolated admin refresh token cookie
-        res.cookie(ADMIN_COOKIE_NAME, result.refreshToken, {
+    return { accessToken: result.accessToken, user: result.user };
+  }
 
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        path: '/admin', // Restricted strictly to admin routes
-        maxAge: SEVEN_DAYS_MS,
-
-        });
-
-        return {
-            accessToken: result.accessToken,
-            user: result.user,
-        };
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Post('refresh')
+  async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const refreshToken = req.cookies?.[ADMIN_COOKIE_NAME];
+    if (!refreshToken) {
+      throw new UnauthorizedException('No admin refresh token provided');
     }
 
-    @Post('refresh')
-    async refresh(
-        @Req() req: Request,
-        @Res({ passthrough: true }) res: Response,
-    ) {
-        const refreshToken = req.cookies?.[ADMIN_COOKIE_NAME];
+    const tokens = await this.authService.refreshTokensFromCookie(
+      refreshToken,
+      PortalScope.ADMIN_PORTAL,
+      { ipAddress: req.ip, userAgent: req.headers['user-agent'] },
+    );
 
-        if (!refreshToken) {
-            throw new UnauthorizedException('No admin refresh token provided');
-        }
-        const tokens = await this.adminAuthService.refreshTokensFromCookie(refreshToken);
+    res.cookie(ADMIN_COOKIE_NAME, tokens.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: SEVEN_DAYS_MS,
+    });
 
-        res.cookie(ADMIN_COOKIE_NAME, tokens.refreshToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
-            path: '/admin',
-            maxAge: SEVEN_DAYS_MS,
-        });
-        return { accessToken: tokens.accessToken };
+    return { accessToken: tokens.accessToken };
+  }
+
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Post('logout')
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const refreshToken = req.cookies?.[ADMIN_COOKIE_NAME];
+    if (refreshToken) {
+      await this.authService.logoutByRefreshToken(refreshToken);
     }
 
-    @Post('logout')
-    async logout(
-        @Req() req: Request,
-        @Res({ passthrough: true }) res: Response,
-    ) {
-        const refreshToken = req.cookies?.[ADMIN_COOKIE_NAME];
+    res.clearCookie(ADMIN_COOKIE_NAME, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+    });
 
-        if (refreshToken) {
-            await this.adminAuthService.logoutByRefreshToken(refreshToken);
-        }
+    return { success: true, message: 'Admin signed out successfully' };
+  }
 
-        res.clearCookie(ADMIN_COOKIE_NAME, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
-            path: '/admin',
-        });
-
-        return { success: true, message: 'Admin signed out successfully' };
-    }
-    
-
-    @Get('me')
-    @UseGuards(AdminGuard)
-    async getMe(@Req() req: AuthenticatedStaffRequest) {
-        return this.adminAuthService.getStaffProfile(req.user.sub);
-    }
-
+  @Get('me')
+  @RequirePortal(PortalScope.ADMIN_PORTAL)
+  async getMe(@CurrentUser() user: AuthContext) {
+    return this.authService.getMeFromAuthContext(user.userId, PortalScope.ADMIN_PORTAL);
+  }
 }

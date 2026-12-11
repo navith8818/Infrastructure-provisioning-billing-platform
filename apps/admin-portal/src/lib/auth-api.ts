@@ -1,4 +1,9 @@
-export type StaffRole = 'ADMIN' | 'OPERATIONAL_STAFF' | 'SUPPORT_AGENT' | 'BILLING_STAFF';
+// apps/admin-portal/src/lib/auth-api.ts
+export type StaffRole =
+  | 'ADMIN'
+  | 'OPERATIONAL_STAFF'
+  | 'SUPPORT_AGENT'
+  | 'BILLING_STAFF';
 
 export interface StaffUser {
   id: string;
@@ -6,7 +11,12 @@ export interface StaffUser {
   firstName: string;
   lastName: string;
   role: StaffRole;
-  createdAt: string;
+  status?: string;
+  department?: string | null;
+  jobTitle?: string | null;
+  permissions: string[];
+  portalScope?: 'ADMIN_PORTAL' | 'CUSTOMER_PORTAL';
+  createdAt?: string;
 }
 
 export interface AdminLoginResponse {
@@ -14,72 +24,68 @@ export interface AdminLoginResponse {
   user: StaffUser;
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
-export async function loginAdmin(email: string, password: string): Promise<AdminLoginResponse>{
+export async function loginAdmin(
+  email: string,
+  password: string,
+): Promise<AdminLoginResponse> {
+  const response = await fetch(`${API_BASE_URL}/auth/staff/login`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-Portal-Scope': 'ADMIN_PORTAL',
+    },
+    body: JSON.stringify({
+      email: email.trim().toLowerCase(),
+      password,
+    }),
+  });
 
-    const response = await fetch(`${API_BASE_URL}/admin/auth/login`, {
-        method: 'POST',
-        credentials: 'include', // Sends & receives the isolated adminRefreshToken cookie
-        headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'X-Client-Version': '2.0.0',
-        },
-            body: JSON.stringify({
-            email: email.trim().toLowerCase(),
-            password,
-        }),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-        
-        let errorMsg = 'Invalid staff credentials.';
-
-        if (Array.isArray(data.message)) {
-            errorMsg = data.message.join('. ');
-        } else if (data.message) {
-            errorMsg = data.message;
-        }
-        throw new Error(errorMsg);
-    }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const msg = Array.isArray(data.message)
+      ? data.message.join('. ')
+      : data.message || 'Invalid staff credentials.';
+    throw new Error(msg);
+  }
   return data;
-
 }
 
 let activeRefreshPromise: Promise<string | null> | null = null;
 
 export async function refreshAdminToken(): Promise<string | null> {
-  // If a refresh is already in flight, reuse the same promise
-  if (activeRefreshPromise) {
-    return activeRefreshPromise;
-  }
+  if (activeRefreshPromise) return activeRefreshPromise;
+
   activeRefreshPromise = (async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/admin/auth/refresh`, {
+      const response = await fetch(`${API_BASE_URL}/auth/refresh?portal=admin`, {
         method: 'POST',
         credentials: 'include',
+        headers: { 'X-Portal-Scope': 'ADMIN_PORTAL' },
       });
       if (!response.ok) return null;
       const data = await response.json();
-      return data.accessToken;
+      return data.accessToken ?? null;
     } catch {
       return null;
     } finally {
       activeRefreshPromise = null;
     }
   })();
+
   return activeRefreshPromise;
 }
 
 export async function getAdminProfile(accessToken: string): Promise<StaffUser> {
-  const response = await fetch(`${API_BASE_URL}/admin/auth/me`, {
+  const response = await fetch(`${API_BASE_URL}/auth/me`, {
     method: 'GET',
     credentials: 'include',
     headers: {
       Authorization: `Bearer ${accessToken}`,
+      'X-Portal-Scope': 'ADMIN_PORTAL',
     },
   });
   if (!response.ok) {
@@ -90,11 +96,12 @@ export async function getAdminProfile(accessToken: string): Promise<StaffUser> {
 
 export async function logoutAdmin(): Promise<void> {
   try {
-    await fetch(`${API_BASE_URL}/admin/auth/logout`, {
+    await fetch(`${API_BASE_URL}/auth/logout?portal=admin`, {
       method: 'POST',
       credentials: 'include',
+      headers: { 'X-Portal-Scope': 'ADMIN_PORTAL' },
     });
   } catch {
-    // Continue local cleanup even if offline
+    // Proceed with local cleanup even if offline
   }
 }
