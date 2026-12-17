@@ -3,15 +3,22 @@ import { Module } from '@nestjs/common';
 import { AdminController } from './admin.controller.js';
 import { AdminService } from './admin.service.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { AuthModule } from '../auth/auth.module.js';
 import { AdminAuthModule } from './auth/admin-auth.module.js';
 import { HostingServersModule } from '../hosting-servers/hosting-servers.module.js';
 import { StaffManagementController } from './staff/staff-management.controller.js';
 import { StaffManagementService } from './staff/staff-management.service.js';
+import { AdminCustomersController } from './customers/admin-customers.controller.js';
+import { AdminCustomersService } from './customers/admin-customers.service.js';
 
 @Module({
-  imports: [PrismaModule, AdminAuthModule, HostingServersModule],
-  controllers: [AdminController, StaffManagementController],
-  providers: [AdminService, StaffManagementService],
-  exports: [AdminService, StaffManagementService],
+  imports: [PrismaModule, AuthModule, AdminAuthModule, HostingServersModule],
+  controllers: [
+    AdminController,
+    StaffManagementController,
+    AdminCustomersController,
+  ],
+  providers: [AdminService, StaffManagementService, AdminCustomersService],
+  exports: [AdminService, StaffManagementService, AdminCustomersService],
 })
 export class AdminModule {}
