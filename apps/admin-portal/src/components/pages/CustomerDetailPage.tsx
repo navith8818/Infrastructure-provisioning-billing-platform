@@ -11,10 +11,14 @@ import {
   CheckCircle2,
   Copy,
   Edit3,
+  HardDrive,
   KeyRound,
+  LifeBuoy,
   Lock,
   Mail,
+  Receipt,
   ShieldAlert,
+  ShoppingCart,
   Unlock,
   User as UserIcon,
   X,
@@ -22,6 +26,7 @@ import {
 import { useAdminAuth } from '@/context/AdminAuthContext';
 import { AdminBadge, type BadgeVariant } from '@/components/ui/AdminBadge';
 import { AdminButton } from '@/components/ui/AdminButton';
+import { AdminMetricCard } from '@/components/ui/AdminMetricCard';
 import { AdminTabs, type TabItem } from '@/components/ui/AdminTabs';
 import { EditCustomerModal } from '@/components/customers/EditCustomerModal';
 import {
@@ -76,13 +81,20 @@ function formatAddress(parts: Array<string | null | undefined>): string {
   return cleaned.length > 0 ? cleaned.join(', ') : '—';
 }
 
+function getInitials(firstName: string, lastName: string, email: string): string {
+  const a = firstName.trim().charAt(0);
+  const b = lastName.trim().charAt(0);
+  if (a || b) return `${a}${b}`.toUpperCase();
+  return email.trim().charAt(0).toUpperCase() || 'C';
+}
+
 const InfoRow: React.FC<{ label: string; value: React.ReactNode }> = ({
   label,
   value,
 }) => (
-  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 py-2 border-b border-gray-100 last:border-b-0 text-xs">
+  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 py-2.5 border-b border-gray-100 last:border-b-0 text-sm">
     <span className="text-gray-500 font-medium">{label}</span>
-    <span className="text-gray-900 font-medium sm:text-right break-words">
+    <span className="text-gray-900 font-semibold sm:text-right break-words">
       {value || '—'}
     </span>
   </div>
@@ -209,10 +221,10 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
 
   if (!canRead) {
     return (
-      <div className="bg-white rounded-xl border border-gray-200 p-8 text-center">
-        <AlertCircle className="w-8 h-8 text-rose-500 mx-auto mb-2" />
-        <h2 className="text-sm font-semibold text-gray-900">Access Restricted</h2>
-        <p className="text-xs text-gray-500 mt-1">
+      <div className="bg-white rounded-2xl border border-gray-200 p-10 text-center max-w-lg mx-auto mt-10">
+        <AlertCircle className="w-9 h-9 text-rose-500 mx-auto mb-3" />
+        <h2 className="text-base font-bold text-gray-900">Access Restricted</h2>
+        <p className="text-sm text-gray-500 mt-1">
           You do not have permission to inspect customer records.
         </p>
       </div>
@@ -221,13 +233,13 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
 
   if (isLoading) {
     return (
-      <div className="space-y-4 animate-pulse">
-        <div className="h-5 w-32 bg-gray-200 rounded" />
-        <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-3">
-          <div className="h-6 w-56 bg-gray-200 rounded" />
-          <div className="h-4 w-80 bg-gray-100 rounded" />
+      <div className="space-y-5 animate-pulse">
+        <div className="h-5 w-40 bg-gray-200 rounded" />
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 space-y-3">
+          <div className="h-7 w-64 bg-gray-200 rounded" />
+          <div className="h-4 w-96 bg-gray-100 rounded" />
         </div>
-        <div className="bg-white rounded-xl border border-gray-200 p-6 h-64" />
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 h-64" />
       </div>
     );
   }
@@ -237,21 +249,21 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
       <div className="space-y-4">
         <Link
           href="/customers"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-gray-900"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 hover:text-gray-900"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Customers</span>
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Customer Directory</span>
         </Link>
 
         <div
           role="alert"
-          className="bg-white rounded-xl border border-rose-200 p-6 flex items-center justify-between gap-4"
+          className="bg-white rounded-2xl border border-rose-200 p-6 flex items-center justify-between gap-4"
         >
-          <div className="flex items-center gap-2.5 text-xs text-rose-800">
+          <div className="flex items-center gap-2.5 text-sm text-rose-800">
             <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
             <span>{error || 'Customer not found.'}</span>
           </div>
-          <AdminButton variant="secondary" size="sm" onClick={triggerReload}>
+          <AdminButton variant="secondary" size="md" onClick={triggerReload}>
             Retry
           </AdminButton>
         </div>
@@ -264,23 +276,27 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
     customer.registration.isSuspended;
 
   return (
-    <div className="space-y-5">
-      {/* Back Navigation */}
-      <div className="flex items-center justify-between">
+    <div className="space-y-6">
+      {/* Breadcrumb Back Navigation */}
+      <div className="flex items-center gap-2 text-xs text-gray-500">
         <Link
           href="/customers"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 transition-colors"
+          className="inline-flex items-center gap-1.5 font-medium text-gray-600 hover:text-gray-900 transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Customers</span>
+          <span>Customer Directory</span>
         </Link>
+        <span>/</span>
+        <span className="text-[#e8702a] font-semibold truncate">
+          {customer.fullName || customer.email}
+        </span>
       </div>
 
       {/* Action Feedback Banner */}
       {banner && (
         <div
           role="status"
-          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs ${
+          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
             banner.type === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
               : 'border-rose-200 bg-rose-50 text-rose-800'
@@ -306,61 +322,71 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
       )}
 
       {/* Top Summary Header Card */}
-      <div className="bg-white rounded-xl border border-gray-200 p-5 sm:p-6 shadow-2xs space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-          <div className="space-y-2 min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">
-                {customer.fullName || 'Unnamed Customer'}
-              </h1>
-              <AdminBadge
-                variant={getStatusVariant(customer.registration.status)}
-                size="md"
-              >
-                {customer.registration.status.replace(/_/g, ' ')}
-              </AdminBadge>
+      <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-2xs space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
+          <div className="flex items-start gap-4 min-w-0">
+            <div className="w-12 h-12 rounded-2xl bg-[#fcf5f1] border border-[#e8702a]/25 text-[#e8702a] font-bold text-base flex items-center justify-center shrink-0">
+              {getInitials(
+                customer.firstName,
+                customer.lastName,
+                customer.email,
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-600">
-              <div className="flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5 text-gray-400" />
-                <span className="font-medium text-gray-800">
-                  {customer.email}
-                </span>
-                {customer.emailVerification.verified ? (
-                  <AdminBadge variant="positive">Verified</AdminBadge>
-                ) : (
-                  <AdminBadge variant="warning">Unverified</AdminBadge>
-                )}
+            <div className="space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">
+                  {customer.fullName || 'Unnamed Customer'}
+                </h1>
+                <AdminBadge
+                  variant={getStatusVariant(customer.registration.status)}
+                  size="md"
+                >
+                  {customer.registration.status.replace(/_/g, ' ')}
+                </AdminBadge>
               </div>
 
-              <button
-                type="button"
-                onClick={handleCopyId}
-                title="Copy full Customer ID"
-                className="inline-flex items-center gap-1.5 font-mono text-[11px] text-gray-500 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-md px-2 py-0.5 transition-colors cursor-pointer"
-              >
-                <span>ID: {customer.id}</span>
-                {copiedId ? (
-                  <Check className="w-3 h-3 text-emerald-600" />
-                ) : (
-                  <Copy className="w-3 h-3 text-gray-400" />
-                )}
-              </button>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-600">
+                <div className="flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-gray-400" />
+                  <span className="font-medium text-gray-900">
+                    {customer.email}
+                  </span>
+                  {customer.emailVerification.verified ? (
+                    <AdminBadge variant="positive">Verified</AdminBadge>
+                  ) : (
+                    <AdminBadge variant="warning">Unverified</AdminBadge>
+                  )}
+                </div>
 
-              <span className="text-[11px] text-gray-500">
-                Registered {formatDateTime(customer.registration.createdAt)}
-              </span>
+                <button
+                  type="button"
+                  onClick={handleCopyId}
+                  title="Copy full Customer ID"
+                  className="inline-flex items-center gap-1.5 font-mono text-xs text-gray-600 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg px-2.5 py-1 transition-colors cursor-pointer"
+                >
+                  <span>ID: {customer.id}</span>
+                  {copiedId ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5 text-gray-400" />
+                  )}
+                </button>
+
+                <span className="text-xs text-gray-500">
+                  Member since {formatDateTime(customer.registration.createdAt)}
+                </span>
+              </div>
             </div>
           </div>
 
           {/* Permission-Gated Action Controls */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             {canUpdate && (
               <AdminButton
                 variant="secondary"
-                size="md"
-                icon={<Edit3 className="w-3.5 h-3.5" />}
+                size="lg"
+                icon={<Edit3 className="w-4 h-4" />}
                 onClick={() => setIsEditOpen(true)}
               >
                 Edit Details
@@ -370,8 +396,8 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
             {canUpdate && (
               <AdminButton
                 variant="secondary"
-                size="md"
-                icon={<KeyRound className="w-3.5 h-3.5" />}
+                size="lg"
+                icon={<KeyRound className="w-4 h-4" />}
                 onClick={() => setIsResetPwdOpen(true)}
               >
                 Send Password Reset
@@ -382,8 +408,8 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
               (isSuspended ? (
                 <AdminButton
                   variant="primary"
-                  size="md"
-                  icon={<Unlock className="w-3.5 h-3.5" />}
+                  size="lg"
+                  icon={<Unlock className="w-4 h-4" />}
                   onClick={() => setIsReactivateOpen(true)}
                 >
                   Reactivate Account
@@ -391,8 +417,8 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
               ) : (
                 <AdminButton
                   variant="danger"
-                  size="md"
-                  icon={<Lock className="w-3.5 h-3.5" />}
+                  size="lg"
+                  icon={<Lock className="w-4 h-4" />}
                   onClick={() => setIsSuspendOpen(true)}
                 >
                   Suspend Login
@@ -403,13 +429,13 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
 
         {/* Active Suspension Notice */}
         {isSuspended && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-3 text-xs text-rose-900">
-            <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-            <div className="space-y-0.5">
-              <div className="font-semibold">
+          <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-3.5 text-sm text-rose-900">
+            <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <div className="font-bold">
                 Customer Portal Login Suspended
               </div>
-              <div className="text-[11px] text-rose-800">
+              <div className="text-xs text-rose-800">
                 Reason:{' '}
                 <strong>
                   {customer.registration.suspendedReason || 'No reason recorded'}
@@ -425,8 +451,9 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
                   <> by {customer.registration.suspendedBy.name}</>
                 )}
               </div>
-              <div className="text-[11px] text-rose-700">
-                Note: Hosting services remain unaffected by login suspension.
+              <div className="text-xs text-rose-700">
+                Note: Active hosting services remain completely unaffected by
+                login suspension.
               </div>
             </div>
           </div>
@@ -438,54 +465,44 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
         tabs={tabs}
         activeTab={activeTab}
         onChange={(id) => setActiveTab(id as DetailTabId)}
+        className="text-sm"
       />
 
       {/* Tab Content */}
       {activeTab === 'overview' ? (
-        <div className="space-y-5">
+        <div className="space-y-6">
           {/* Summary Metrics Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="bg-white rounded-xl border border-gray-200 p-4">
-              <div className="text-[11px] font-semibold text-gray-500">
-                Active Services
-              </div>
-              <div className="text-xl font-bold text-gray-900 font-mono mt-1">
-                {customer.metrics.activeServices}
-                <span className="text-xs font-normal text-gray-400 ml-1">
-                  / {customer.metrics.totalServices}
-                </span>
-              </div>
-            </div>
-            <div className="bg-white rounded-xl border border-gray-200 p-4">
-              <div className="text-[11px] font-semibold text-gray-500">
-                Total Orders
-              </div>
-              <div className="text-xl font-bold text-gray-900 font-mono mt-1">
-                {customer.metrics.totalOrders}
-              </div>
-            </div>
-            <div className="bg-white rounded-xl border border-gray-200 p-4">
-              <div className="text-[11px] font-semibold text-gray-500">
-                Total Invoices
-              </div>
-              <div className="text-xl font-bold text-gray-900 font-mono mt-1">
-                {customer.metrics.totalInvoices}
-              </div>
-            </div>
-            <div className="bg-white rounded-xl border border-gray-200 p-4">
-              <div className="text-[11px] font-semibold text-gray-500">
-                Open Tickets
-              </div>
-              <div className="text-xl font-bold text-gray-900 font-mono mt-1">
-                {customer.metrics.openTickets}
-              </div>
-            </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <AdminMetricCard
+              label="Active Services"
+              value={`${customer.metrics.activeServices} / ${customer.metrics.totalServices}`}
+              subtext="Operational hosting services"
+              icon={<HardDrive className="w-4 h-4 text-[#e8702a]" />}
+            />
+            <AdminMetricCard
+              label="Total Orders"
+              value={customer.metrics.totalOrders}
+              subtext="Historical customer orders"
+              icon={<ShoppingCart className="w-4 h-4 text-gray-500" />}
+            />
+            <AdminMetricCard
+              label="Total Invoices"
+              value={customer.metrics.totalInvoices}
+              subtext="Issued billing statements"
+              icon={<Receipt className="w-4 h-4 text-gray-500" />}
+            />
+            <AdminMetricCard
+              label="Open Tickets"
+              value={customer.metrics.openTickets}
+              subtext={`${customer.metrics.totalTickets} total support tickets`}
+              icon={<LifeBuoy className="w-4 h-4 text-amber-500" />}
+            />
           </div>
 
           {/* Structured Overview Cards */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
-              <div className="flex items-center gap-2 border-b border-gray-100 pb-2.5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white rounded-2xl border border-gray-200 p-6 space-y-3">
+              <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
                 <UserIcon className="w-4 h-4 text-[#e8702a]" />
                 <h2 className="text-xs font-bold uppercase tracking-wider text-gray-700">
                   Registration &amp; Verification
@@ -495,7 +512,7 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
                 <InfoRow
                   label="Customer ID"
                   value={
-                    <span className="font-mono text-[11px]">
+                    <span className="font-mono text-xs">
                       {customer.registration.customerId}
                     </span>
                   }
@@ -505,6 +522,7 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
                   value={
                     <AdminBadge
                       variant={getStatusVariant(customer.registration.status)}
+                      size="md"
                     >
                       {customer.registration.status.replace(/_/g, ' ')}
                     </AdminBadge>
@@ -535,8 +553,8 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
               </div>
             </div>
 
-            <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
-              <div className="flex items-center gap-2 border-b border-gray-100 pb-2.5">
+            <div className="bg-white rounded-2xl border border-gray-200 p-6 space-y-3">
+              <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
                 <Mail className="w-4 h-4 text-[#e8702a]" />
                 <h2 className="text-xs font-bold uppercase tracking-wider text-gray-700">
                   Contact Information
@@ -565,14 +583,14 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
               </div>
             </div>
 
-            <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-3 lg:col-span-2">
-              <div className="flex items-center gap-2 border-b border-gray-100 pb-2.5">
+            <div className="bg-white rounded-2xl border border-gray-200 p-6 space-y-3 lg:col-span-2">
+              <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
                 <Building2 className="w-4 h-4 text-[#e8702a]" />
                 <h2 className="text-xs font-bold uppercase tracking-wider text-gray-700">
                   Billing Details
                 </h2>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10">
                 <div>
                   <InfoRow
                     label="Company Name"

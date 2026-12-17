@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   AlertCircle,
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   ArrowUpDown,
   CheckCircle2,
@@ -15,13 +16,22 @@ import {
   Download,
   ExternalLink,
   Inbox,
+  Lock,
   RefreshCw,
   Search,
+  ShieldCheck,
+  Unlock,
+  Users,
   X,
 } from 'lucide-react';
 import { useAdminAuth } from '@/context/AdminAuthContext';
 import { AdminBadge, type BadgeVariant } from '@/components/ui/AdminBadge';
 import { AdminButton } from '@/components/ui/AdminButton';
+import { AdminMetricCard } from '@/components/ui/AdminMetricCard';
+import {
+  ReactivateCustomerModal,
+  SuspendCustomerModal,
+} from '@/components/customers/CustomerActionModals';
 import {
   downloadCustomersCsv,
   fetchCustomers,
@@ -68,6 +78,13 @@ function formatDate(iso: string): string {
   });
 }
 
+function getInitials(firstName: string, lastName: string, email: string): string {
+  const a = firstName.trim().charAt(0);
+  const b = lastName.trim().charAt(0);
+  if (a || b) return `${a}${b}`.toUpperCase();
+  return email.trim().charAt(0).toUpperCase() || 'C';
+}
+
 export const CustomersPage: React.FC = () => {
   const router = useRouter();
   const pathname = usePathname();
@@ -76,6 +93,7 @@ export const CustomersPage: React.FC = () => {
 
   const canRead = hasPermission('customers.read');
   const canExport = hasPermission('customers.export');
+  const canSuspend = hasPermission('customers.suspend');
 
   // Read filters/sorting/pagination from URL so refresh & back navigation preserve state
   const urlSearch = searchParams.get('search') || '';
@@ -104,6 +122,12 @@ export const CustomersPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(canRead);
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+
+  // Action feedback & quick modals
+  const [actionBanner, setActionBanner] = useState<string | null>(null);
+  const [suspendTarget, setSuspendTarget] = useState<CustomerListItem | null>(null);
+  const [reactivateTarget, setReactivateTarget] =
+    useState<CustomerListItem | null>(null);
 
   // Export state
   const [isExporting, setIsExporting] = useState(false);
@@ -247,21 +271,28 @@ export const CustomersPage: React.FC = () => {
 
   const renderSortIcon = (field: CustomerSortField) => {
     if (sortBy !== field) {
-      return <ArrowUpDown className="w-3 h-3 text-gray-400" />;
+      return <ArrowUpDown className="w-3.5 h-3.5 text-gray-400" />;
     }
     return sortOrder === 'asc' ? (
-      <ArrowUp className="w-3 h-3 text-[#e8702a]" />
+      <ArrowUp className="w-3.5 h-3.5 text-[#e8702a]" />
     ) : (
-      <ArrowDown className="w-3 h-3 text-[#e8702a]" />
+      <ArrowDown className="w-3.5 h-3.5 text-[#e8702a]" />
     );
   };
 
+  // Summary counts from current result set
+  const activeCount = items.filter((c) => c.status === 'ACTIVE').length;
+  const verifiedCount = items.filter((c) => c.emailVerified).length;
+  const suspendedCount = items.filter(
+    (c) => c.status === 'SUSPENDED' || c.isSuspended,
+  ).length;
+
   if (!canRead) {
     return (
-      <div className="bg-white rounded-xl border border-gray-200 p-8 text-center">
-        <AlertCircle className="w-8 h-8 text-rose-500 mx-auto mb-2" />
-        <h2 className="text-sm font-semibold text-gray-900">Access Restricted</h2>
-        <p className="text-xs text-gray-500 mt-1">
+      <div className="bg-white rounded-2xl border border-gray-200 p-10 text-center max-w-lg mx-auto mt-10">
+        <AlertCircle className="w-9 h-9 text-rose-500 mx-auto mb-3" />
+        <h2 className="text-base font-bold text-gray-900">Access Restricted</h2>
+        <p className="text-sm text-gray-500 mt-1">
           You do not have permission to view customer records.
         </p>
       </div>
@@ -269,28 +300,43 @@ export const CustomersPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">
-              Customers
+          <div className="flex items-center gap-2 text-xs text-gray-500 mb-1.5">
+            <Link
+              href="/"
+              className="hover:text-gray-900 inline-flex items-center gap-1 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Dashboard</span>
+            </Link>
+            <span>/</span>
+            <span className="text-[#e8702a] font-semibold">Customers</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">
+              Customer Directory
             </h1>
-            <span className="px-2 py-0.5 rounded-full bg-gray-100 border border-gray-200 text-[11px] font-semibold text-gray-700 font-mono">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#fcf5f1] border border-[#e8702a]/25 text-xs font-bold text-[#e8702a] font-mono">
               {total}
             </span>
           </div>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Manage registered customer accounts, verification status, billing profiles, and portal access.
+          <p className="text-sm text-gray-600 mt-1">
+            Manage customer accounts, billing details, login access, and cross-module records.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5 shrink-0">
           <AdminButton
             variant="secondary"
-            size="md"
-            icon={<RefreshCw className="w-3.5 h-3.5" />}
+            size="lg"
+            icon={
+              <RefreshCw
+                className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`}
+              />
+            }
             onClick={handleRefresh}
             disabled={isLoading}
           >
@@ -300,8 +346,8 @@ export const CustomersPage: React.FC = () => {
           {canExport && (
             <AdminButton
               variant="primary"
-              size="md"
-              icon={<Download className="w-3.5 h-3.5" />}
+              size="lg"
+              icon={<Download className="w-4 h-4" />}
               isLoading={isExporting}
               onClick={handleExportCsv}
             >
@@ -311,11 +357,70 @@ export const CustomersPage: React.FC = () => {
         </div>
       </div>
 
+      {/* KPI Metric Cards Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <AdminMetricCard
+          label="Total Customers"
+          value={total}
+          subtext="Matching current filter criteria"
+          icon={<Users className="w-4 h-4 text-[#e8702a]" />}
+          onClick={() => updateUrlParams({ status: null, page: 1 })}
+        />
+        <AdminMetricCard
+          label="Active Accounts"
+          value={activeCount}
+          badge={{ text: 'On page', variant: 'positive' }}
+          subtext="Click to filter active accounts"
+          icon={<CheckCircle2 className="w-4 h-4 text-emerald-600" />}
+          onClick={() => updateUrlParams({ status: 'ACTIVE', page: 1 })}
+        />
+        <AdminMetricCard
+          label="Email Verified"
+          value={verifiedCount}
+          badge={{ text: 'Verified', variant: 'primary' }}
+          subtext="Verified customer emails on page"
+          icon={<ShieldCheck className="w-4 h-4 text-[#e8702a]" />}
+        />
+        <AdminMetricCard
+          label="Login Suspended"
+          value={suspendedCount}
+          badge={
+            suspendedCount > 0
+              ? { text: 'Restricted', variant: 'negative' }
+              : { text: 'Clear', variant: 'neutral' }
+          }
+          subtext="Click to filter suspended logins"
+          icon={<Lock className="w-4 h-4 text-rose-500" />}
+          onClick={() => updateUrlParams({ status: 'SUSPENDED', page: 1 })}
+        />
+      </div>
+
+      {/* Action Success Banner */}
+      {actionBanner && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{actionBanner}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionBanner(null)}
+            className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
+            aria-label="Dismiss notification"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Export Error Banner */}
       {exportError && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
+          className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
         >
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -333,20 +438,20 @@ export const CustomersPage: React.FC = () => {
       )}
 
       {/* Main Card: Filters + Table + Pagination */}
-      <div className="bg-white rounded-xl border border-gray-200 shadow-2xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-2xs overflow-hidden">
         {/* Filter & Search Bar */}
-        <div className="p-4 sm:p-5 border-b border-gray-100 space-y-3 bg-white">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+        <div className="p-5 sm:p-6 border-b border-gray-100 bg-white">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
             {/* Debounced Search */}
             <div className="md:col-span-5">
               <label
                 htmlFor="customer-search"
-                className="block text-[11px] font-semibold text-gray-600 mb-1"
+                className="block text-xs font-semibold text-gray-700 mb-1.5"
               >
-                Search
+                Search Customers
               </label>
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="customer-search"
                   type="text"
@@ -355,7 +460,7 @@ export const CustomersPage: React.FC = () => {
                     setSearchDraft({ base: urlSearch, value: e.target.value })
                   }
                   placeholder="Name, email, company, or customer ID..."
-                  className="w-full bg-gray-50/80 hover:bg-gray-50 focus:bg-white border border-gray-200 rounded-lg py-2 pl-9 pr-3 text-xs font-medium text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-[#e8702a] focus:border-[#e8702a] transition-all"
+                  className="w-full bg-gray-50/70 hover:bg-gray-50 focus:bg-white border border-gray-200 rounded-xl py-2.5 pl-10 pr-3.5 text-sm font-medium text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#e8702a]/20 focus:border-[#e8702a] transition-all"
                 />
               </div>
             </div>
@@ -364,9 +469,9 @@ export const CustomersPage: React.FC = () => {
             <div className="md:col-span-2">
               <label
                 htmlFor="customer-status"
-                className="block text-[11px] font-semibold text-gray-600 mb-1"
+                className="block text-xs font-semibold text-gray-700 mb-1.5"
               >
-                Status
+                Account Status
               </label>
               <select
                 id="customer-status"
@@ -374,7 +479,7 @@ export const CustomersPage: React.FC = () => {
                 onChange={(e) =>
                   updateUrlParams({ status: e.target.value || null, page: 1 })
                 }
-                className="w-full bg-gray-50/80 hover:bg-gray-50 focus:bg-white border border-gray-200 rounded-lg py-2 px-2.5 text-xs font-medium text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#e8702a] focus:border-[#e8702a] transition-all"
+                className="w-full bg-gray-50/70 hover:bg-gray-50 focus:bg-white border border-gray-200 rounded-xl py-2.5 px-3 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#e8702a]/20 focus:border-[#e8702a] transition-all"
               >
                 {STATUS_OPTIONS.map((opt) => (
                   <option key={opt.value || 'ALL'} value={opt.value}>
@@ -388,7 +493,7 @@ export const CustomersPage: React.FC = () => {
             <div className="md:col-span-2">
               <label
                 htmlFor="registered-from"
-                className="block text-[11px] font-semibold text-gray-600 mb-1"
+                className="block text-xs font-semibold text-gray-700 mb-1.5"
               >
                 Registered From
               </label>
@@ -402,7 +507,7 @@ export const CustomersPage: React.FC = () => {
                     page: 1,
                   })
                 }
-                className="w-full bg-gray-50/80 hover:bg-gray-50 focus:bg-white border border-gray-200 rounded-lg py-1.5 px-2.5 text-xs font-medium text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#e8702a] focus:border-[#e8702a] transition-all"
+                className="w-full bg-gray-50/70 hover:bg-gray-50 focus:bg-white border border-gray-200 rounded-xl py-2 px-3 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#e8702a]/20 focus:border-[#e8702a] transition-all"
               />
             </div>
 
@@ -410,7 +515,7 @@ export const CustomersPage: React.FC = () => {
             <div className="md:col-span-2">
               <label
                 htmlFor="registered-to"
-                className="block text-[11px] font-semibold text-gray-600 mb-1"
+                className="block text-xs font-semibold text-gray-700 mb-1.5"
               >
                 Registered To
               </label>
@@ -424,7 +529,7 @@ export const CustomersPage: React.FC = () => {
                     page: 1,
                   })
                 }
-                className="w-full bg-gray-50/80 hover:bg-gray-50 focus:bg-white border border-gray-200 rounded-lg py-1.5 px-2.5 text-xs font-medium text-gray-900 focus:outline-none focus:ring-1 focus:ring-[#e8702a] focus:border-[#e8702a] transition-all"
+                className="w-full bg-gray-50/70 hover:bg-gray-50 focus:bg-white border border-gray-200 rounded-xl py-2 px-3 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#e8702a]/20 focus:border-[#e8702a] transition-all"
               />
             </div>
 
@@ -432,8 +537,8 @@ export const CustomersPage: React.FC = () => {
             <div className="md:col-span-1 flex justify-end">
               {hasActiveFilters && (
                 <AdminButton
-                  variant="ghost"
-                  size="md"
+                  variant="outline"
+                  size="lg"
                   icon={<X className="w-3.5 h-3.5" />}
                   onClick={handleClearFilters}
                   className="w-full"
@@ -449,13 +554,13 @@ export const CustomersPage: React.FC = () => {
         {error && (
           <div
             role="alert"
-            className="mx-5 my-4 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
+            className="mx-6 my-4 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
           >
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
               <span>{error}</span>
             </div>
-            <AdminButton variant="secondary" size="sm" onClick={handleRefresh}>
+            <AdminButton variant="secondary" size="md" onClick={handleRefresh}>
               Retry
             </AdminButton>
           </div>
@@ -463,10 +568,10 @@ export const CustomersPage: React.FC = () => {
 
         {/* Table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
+          <table className="w-full text-left text-sm border-collapse">
             <thead>
-              <tr className="bg-gray-50/90 border-b border-gray-200 text-gray-700 font-bold tracking-wider uppercase text-[11px] select-none">
-                <th className="py-3 px-5">
+              <tr className="bg-gray-50/90 border-b border-gray-200 text-gray-600 font-bold tracking-wider uppercase text-xs select-none">
+                <th className="py-3.5 px-6">
                   <button
                     type="button"
                     onClick={() => handleSort('name')}
@@ -476,7 +581,7 @@ export const CustomersPage: React.FC = () => {
                     {renderSortIcon('name')}
                   </button>
                 </th>
-                <th className="py-3 px-5">
+                <th className="py-3.5 px-6">
                   <button
                     type="button"
                     onClick={() => handleSort('email')}
@@ -486,7 +591,7 @@ export const CustomersPage: React.FC = () => {
                     {renderSortIcon('email')}
                   </button>
                 </th>
-                <th className="py-3 px-5">
+                <th className="py-3.5 px-6">
                   <button
                     type="button"
                     onClick={() => handleSort('status')}
@@ -496,57 +601,62 @@ export const CustomersPage: React.FC = () => {
                     {renderSortIcon('status')}
                   </button>
                 </th>
-                <th className="py-3 px-5">
+                <th className="py-3.5 px-6">
                   <button
                     type="button"
                     onClick={() => handleSort('createdAt')}
                     className="inline-flex items-center gap-1.5 hover:text-gray-900 cursor-pointer"
                   >
-                    <span>Registered</span>
+                    <span>Member Since</span>
                     {renderSortIcon('createdAt')}
                   </button>
                 </th>
-                <th className="py-3 px-5">Quick Stats</th>
-                <th className="py-3 px-5 text-right">Action</th>
+                <th className="py-3.5 px-6">Services &amp; Orders</th>
+                <th className="py-3.5 px-6 text-right">Actions</th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-gray-100 text-gray-800">
               {isLoading ? (
-                Array.from({ length: 6 }).map((_, idx) => (
+                Array.from({ length: 5 }).map((_, idx) => (
                   <tr key={`skeleton-${idx}`} className="animate-pulse">
-                    <td className="py-3.5 px-5">
-                      <div className="h-3.5 w-36 bg-gray-200 rounded mb-1.5" />
-                      <div className="h-2.5 w-24 bg-gray-100 rounded" />
+                    <td className="py-4 px-6">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-full bg-gray-200 shrink-0" />
+                        <div>
+                          <div className="h-4 w-36 bg-gray-200 rounded mb-1.5" />
+                          <div className="h-3 w-24 bg-gray-100 rounded" />
+                        </div>
+                      </div>
                     </td>
-                    <td className="py-3.5 px-5">
-                      <div className="h-3.5 w-44 bg-gray-200 rounded mb-1.5" />
-                      <div className="h-3 w-16 bg-gray-100 rounded" />
+                    <td className="py-4 px-6">
+                      <div className="h-4 w-48 bg-gray-200 rounded mb-1.5" />
+                      <div className="h-3 w-20 bg-gray-100 rounded" />
                     </td>
-                    <td className="py-3.5 px-5">
-                      <div className="h-5 w-20 bg-gray-200 rounded" />
+                    <td className="py-4 px-6">
+                      <div className="h-6 w-24 bg-gray-200 rounded" />
                     </td>
-                    <td className="py-3.5 px-5">
-                      <div className="h-3.5 w-24 bg-gray-200 rounded" />
+                    <td className="py-4 px-6">
+                      <div className="h-4 w-28 bg-gray-200 rounded" />
                     </td>
-                    <td className="py-3.5 px-5">
-                      <div className="h-3.5 w-28 bg-gray-200 rounded" />
+                    <td className="py-4 px-6">
+                      <div className="h-4 w-32 bg-gray-200 rounded" />
                     </td>
-                    <td className="py-3.5 px-5 text-right">
-                      <div className="h-7 w-16 bg-gray-200 rounded ml-auto" />
+                    <td className="py-4 px-6 text-right">
+                      <div className="h-8 w-24 bg-gray-200 rounded ml-auto" />
                     </td>
                   </tr>
                 ))
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-gray-500">
-                    <div className="w-10 h-10 rounded-full bg-gray-50 border border-gray-200 flex items-center justify-center mx-auto mb-2 text-gray-400">
-                      <Inbox className="w-5 h-5" />
+                  <td colSpan={6} className="py-16 text-center text-gray-500">
+                    <div className="w-12 h-12 rounded-full bg-gray-50 border border-gray-200 flex items-center justify-center mx-auto mb-3 text-gray-400">
+                      <Inbox className="w-6 h-6" />
                     </div>
-                    <p className="font-semibold text-gray-800 text-xs mb-0.5">
+                    <p className="font-semibold text-gray-900 text-sm mb-1">
                       No customers found
                     </p>
-                    <p className="text-[11px] text-gray-400 max-w-sm mx-auto">
+                    <p className="text-xs text-gray-500 max-w-sm mx-auto">
                       {hasActiveFilters
                         ? 'Try adjusting or clearing your search and date filters.'
                         : 'No registered customer accounts exist yet.'}
@@ -554,83 +664,145 @@ export const CustomersPage: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                items.map((customer) => (
-                  <tr
-                    key={customer.id}
-                    className="hover:bg-gray-50/70 transition-colors"
-                  >
-                    <td className="py-3.5 px-5">
-                      <div className="flex items-center gap-1.5">
-                        <Link
-                          href={`/customers/${customer.id}`}
-                          className="font-semibold text-gray-900 hover:text-[#e8702a] transition-colors"
-                        >
-                          {customer.fullName || 'Unnamed Customer'}
-                        </Link>
-                        {customer.companyName && (
-                          <span className="text-[11px] text-gray-400 truncate max-w-[140px]">
-                            ({customer.companyName})
+                items.map((customer) => {
+                  const isSuspended =
+                    customer.status === 'SUSPENDED' || customer.isSuspended;
+
+                  return (
+                    <tr
+                      key={customer.id}
+                      className="hover:bg-[#fcf5f1]/40 transition-colors"
+                    >
+                      {/* Customer Avatar + Name + Company + ID */}
+                      <td className="py-4 px-6">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-full bg-[#fcf5f1] border border-[#e8702a]/25 text-[#e8702a] font-bold text-xs flex items-center justify-center shrink-0">
+                            {getInitials(
+                              customer.firstName,
+                              customer.lastName,
+                              customer.email,
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <Link
+                                href={`/customers/${customer.id}`}
+                                className="font-semibold text-gray-900 hover:text-[#e8702a] transition-colors truncate"
+                              >
+                                {customer.fullName || 'Unnamed Customer'}
+                              </Link>
+                              {customer.companyName && (
+                                <span className="text-xs text-gray-400 truncate max-w-[150px]">
+                                  ({customer.companyName})
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs font-mono text-gray-400 mt-0.5">
+                              {customer.id.slice(0, 8)}…{customer.id.slice(-4)}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Email & Verification */}
+                      <td className="py-4 px-6">
+                        <div className="text-gray-900 font-medium">
+                          {customer.email}
+                        </div>
+                        <div className="mt-1">
+                          {customer.emailVerified ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Verified
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
+                              <AlertCircle className="w-3.5 h-3.5" />
+                              Unverified
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Account Status */}
+                      <td className="py-4 px-6">
+                        <div className="space-y-1">
+                          <AdminBadge
+                            variant={getStatusBadgeVariant(customer.status)}
+                            size="md"
+                          >
+                            {formatStatusLabel(customer.status)}
+                          </AdminBadge>
+                          {isSuspended && (
+                            <div className="text-[11px] font-semibold text-rose-600">
+                              Login Suspended
+                            </div>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Member Since */}
+                      <td className="py-4 px-6 text-gray-700 whitespace-nowrap font-medium">
+                        {formatDate(customer.createdAt)}
+                      </td>
+
+                      {/* Quick Stats */}
+                      <td className="py-4 px-6 whitespace-nowrap">
+                        <div className="flex items-center gap-2 text-xs">
+                          <span className="px-2.5 py-1 rounded-lg bg-gray-100 text-gray-800 font-semibold">
+                            {customer.counts.activeServices} Service
+                            {customer.counts.activeServices === 1 ? '' : 's'}
                           </span>
-                        )}
-                      </div>
-                      <div className="text-[10px] font-mono text-gray-400 mt-0.5">
-                        {customer.id.slice(0, 8)}…{customer.id.slice(-4)}
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-5">
-                      <div className="text-gray-800 font-medium">
-                        {customer.email}
-                      </div>
-                      <div className="mt-1">
-                        {customer.emailVerified ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700">
-                            <CheckCircle2 className="w-3 h-3" />
-                            Verified
+                          <span className="px-2.5 py-1 rounded-lg bg-gray-100 text-gray-700 font-medium">
+                            {customer.counts.orders} Order
+                            {customer.counts.orders === 1 ? '' : 's'}
                           </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700">
-                            <AlertCircle className="w-3 h-3" />
-                            Unverified
-                          </span>
-                        )}
-                      </div>
-                    </td>
+                        </div>
+                      </td>
 
-                    <td className="py-3.5 px-5">
-                      <AdminBadge variant={getStatusBadgeVariant(customer.status)}>
-                        {formatStatusLabel(customer.status)}
-                      </AdminBadge>
-                    </td>
+                      {/* Row Actions */}
+                      <td className="py-4 px-6 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Link
+                            href={`/customers/${customer.id}`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-[#fcf5f1] hover:border-[#e8702a]/40 hover:text-[#e8702a] text-xs font-semibold text-gray-700 transition-colors"
+                          >
+                            <span>Inspect</span>
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </Link>
 
-                    <td className="py-3.5 px-5 text-gray-600 whitespace-nowrap">
-                      {formatDate(customer.createdAt)}
-                    </td>
-
-                    <td className="py-3.5 px-5 whitespace-nowrap">
-                      <div className="flex items-center gap-2 text-[11px] text-gray-600">
-                        <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-700 font-medium">
-                          {customer.counts.activeServices} Service
-                          {customer.counts.activeServices === 1 ? '' : 's'}
-                        </span>
-                        <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-700 font-medium">
-                          {customer.counts.orders} Order
-                          {customer.counts.orders === 1 ? '' : 's'}
-                        </span>
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-5 text-right">
-                      <Link
-                        href={`/customers/${customer.id}`}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 hover:border-gray-300 text-xs font-medium text-gray-700 hover:text-gray-900 transition-colors"
-                      >
-                        <span>View</span>
-                        <ExternalLink className="w-3 h-3 text-gray-400" />
-                      </Link>
-                    </td>
-                  </tr>
-                ))
+                          {canSuspend && (
+                            <AdminButton
+                              variant={isSuspended ? 'primary' : 'secondary'}
+                              size="md"
+                              onClick={() =>
+                                isSuspended
+                                  ? setReactivateTarget(customer)
+                                  : setSuspendTarget(customer)
+                              }
+                              title={
+                                isSuspended
+                                  ? 'Reactivate customer login'
+                                  : 'Suspend customer login'
+                              }
+                              aria-label={
+                                isSuspended
+                                  ? `Reactivate ${customer.fullName}`
+                                  : `Suspend ${customer.fullName}`
+                              }
+                            >
+                              {isSuspended ? (
+                                <Unlock className="w-3.5 h-3.5" />
+                              ) : (
+                                <Lock className="w-3.5 h-3.5" />
+                              )}
+                            </AdminButton>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -638,7 +810,7 @@ export const CustomersPage: React.FC = () => {
 
         {/* Server-Side Pagination Footer */}
         {!isLoading && total > 0 && (
-          <div className="p-4 px-5 border-t border-gray-100 bg-gray-50/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-600 font-medium">
+          <div className="p-4 px-6 border-t border-gray-100 bg-gray-50/70 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-gray-600 font-medium">
             <div>
               Showing{' '}
               <span className="font-bold text-gray-900 font-mono">
@@ -653,17 +825,17 @@ export const CustomersPage: React.FC = () => {
               customers
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => updateUrlParams({ page: Math.max(1, page - 1) })}
                 disabled={page <= 1}
-                className="p-1.5 rounded border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                className="p-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 aria-label="Previous page"
               >
-                <ChevronLeft className="w-3.5 h-3.5 text-gray-600" />
+                <ChevronLeft className="w-4 h-4 text-gray-700" />
               </button>
-              <span className="px-2 text-[11px] text-gray-600">
+              <span className="px-2 text-xs font-semibold text-gray-700">
                 Page {page} of {totalPages}
               </span>
               <button
@@ -672,15 +844,44 @@ export const CustomersPage: React.FC = () => {
                   updateUrlParams({ page: Math.min(totalPages, page + 1) })
                 }
                 disabled={page >= totalPages}
-                className="p-1.5 rounded border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                className="p-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 aria-label="Next page"
               >
-                <ChevronRight className="w-3.5 h-3.5 text-gray-600" />
+                <ChevronRight className="w-4 h-4 text-gray-700" />
               </button>
             </div>
           </div>
         )}
       </div>
+
+      {/* Quick Suspend / Reactivate Modals from Table Row */}
+      {canSuspend && suspendTarget && (
+        <SuspendCustomerModal
+          isOpen
+          onClose={() => setSuspendTarget(null)}
+          customerId={suspendTarget.id}
+          customerName={suspendTarget.fullName || suspendTarget.email}
+          customerEmail={suspendTarget.email}
+          onSuspended={(msg) => {
+            setActionBanner(msg);
+            handleRefresh();
+          }}
+        />
+      )}
+
+      {canSuspend && reactivateTarget && (
+        <ReactivateCustomerModal
+          isOpen
+          onClose={() => setReactivateTarget(null)}
+          customerId={reactivateTarget.id}
+          customerName={reactivateTarget.fullName || reactivateTarget.email}
+          customerEmail={reactivateTarget.email}
+          onReactivated={(msg) => {
+            setActionBanner(msg);
+            handleRefresh();
+          }}
+        />
+      )}
     </div>
   );
 };

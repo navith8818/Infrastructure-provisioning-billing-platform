@@ -8,5 +8,11 @@ interface PageProps {
 
 export default async function AdminCustomerDetailRoutePage({ params }: PageProps) {
   const { id } = await params;
-  return <CustomerDetailPage customerId={id} />;
+  return (
+    <div className="min-h-screen bg-[#f8f9fa] p-4 sm:p-6 lg:p-8 2xl:p-10 font-sans">
+      <div className="mx-auto">
+        <CustomerDetailPage customerId={id} />
+      </div>
+    </div>
+  );
 }
