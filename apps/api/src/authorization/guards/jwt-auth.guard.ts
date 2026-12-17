@@ -4,6 +4,7 @@ import {
   CanActivate,
   ExecutionContext,
   UnauthorizedException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
@@ -71,28 +72,7 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Malformed access token');
     }
 
-    // 1. Fast check against known revoked sessions
-    if (this.authCache.isSessionKnownRevoked(payload.sessionId)) {
-      throw new UnauthorizedException('Session has been revoked');
-    }
-
-    // 2. Verify live session row is still active in DB
-    const session = await this.prisma.userSession.findUnique({
-      where: { id: payload.sessionId },
-      select: { id: true, userId: true, revokedAt: true, expiresAt: true, portalScope: true },
-    });
-
-    if (
-      !session ||
-      session.userId !== payload.sub ||
-      session.revokedAt !== null ||
-      session.expiresAt < new Date()
-    ) {
-      this.authCache.markSessionRevoked(payload.sessionId);
-      throw new UnauthorizedException('Session expired or revoked');
-    }
-
-    // 3. Load live user auth state & permissions (from 10s cache or DB)
+    // 1. Load live user auth state & permissions (from 10s cache or DB)
     let userState = this.authCache.getUser(payload.sub);
     if (!userState) {
       const dbUser = await this.prisma.user.findUnique({
@@ -138,11 +118,35 @@ export class JwtAuthGuard implements CanActivate {
       userState = { ...resolved, expiresAt: Date.now() + 10_000 };
     }
 
-    // 4. Enforce account status + immediate tokenVersion check
+    // 2. Reject suspended or deactivated accounts cleanly with 403 Forbidden
     if (userState.status !== AccountStatus.ACTIVE || userState.isSuspended) {
-      throw new UnauthorizedException('Account is suspended or deactivated');
+      throw new ForbiddenException(
+        'Your account is suspended or deactivated. Please contact support.',
+      );
     }
 
+    // 3. Fast check against known revoked sessions
+    if (this.authCache.isSessionKnownRevoked(payload.sessionId)) {
+      throw new UnauthorizedException('Session has been revoked');
+    }
+
+    // 4. Verify live session row is still active in DB
+    const session = await this.prisma.userSession.findUnique({
+      where: { id: payload.sessionId },
+      select: { id: true, userId: true, revokedAt: true, expiresAt: true, portalScope: true },
+    });
+
+    if (
+      !session ||
+      session.userId !== payload.sub ||
+      session.revokedAt !== null ||
+      session.expiresAt < new Date()
+    ) {
+      this.authCache.markSessionRevoked(payload.sessionId);
+      throw new UnauthorizedException('Session expired or revoked');
+    }
+
+    // 5. Enforce immediate tokenVersion & authInvalidatedAt checks
     if (userState.tokenVersion !== payload.tokenVersion) {
       throw new UnauthorizedException('Session invalidated — please sign in again');
     }

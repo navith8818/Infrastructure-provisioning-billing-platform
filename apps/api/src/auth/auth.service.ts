@@ -19,7 +19,7 @@ import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
-import { InternalServerErrorException } from '@nestjs/common'; // merge into existing @nestjs/common import
+import { InternalServerErrorException } from '@nestjs/common';
 import { OAuth2Client } from 'google-auth-library';
 import { GoogleAuthDto } from './dto/google-auth.dto.js';
 import { AccountStatus, PortalScope, Role } from '@prisma/client';
@@ -377,6 +377,7 @@ export class AuthService {
     ]);
     return { accessToken, refreshToken, sessionId };
   }
+
   // ─── CUSTOMER LOGIN ────────────────────────────────────
   async login(
     dto: LoginDto,
@@ -397,6 +398,7 @@ export class AuthService {
     }
     return this.issueSessionTokens(user, PortalScope.CUSTOMER_PORTAL, meta);
   }
+
   // ─── STAFF LOGIN (POST /auth/staff/login) ──────────────
   async staffLogin(
     dto: LoginDto,
@@ -504,6 +506,7 @@ export class AuthService {
       },
     };
   }
+
   // ─── SHARED REFRESH TOKEN ROTATION + REUSE DETECTION ───
   async refreshTokensFromCookie(
     refreshToken: string,
@@ -534,6 +537,12 @@ export class AuthService {
     ) {
       throw new UnauthorizedException('Refresh session not found');
     }
+    if (
+      session.user.status !== AccountStatus.ACTIVE ||
+      session.user.isSuspended
+    ) {
+      throw new ForbiddenException('Account is suspended or deactivated');
+    }
     // REUSE DETECTION: A previously rotated/revoked refresh token was replayed!
     if (session.revokedAt !== null) {
       await this.prisma.userSession.updateMany({
@@ -560,9 +569,6 @@ export class AuthService {
       throw new ForbiddenException('Refresh token scope mismatch');
     }
     const user = session.user;
-    if (user.status !== AccountStatus.ACTIVE || user.isSuspended) {
-      throw new ForbiddenException('Account is suspended or deactivated');
-    }
     if (
       session.portalScope === PortalScope.ADMIN_PORTAL &&
       !STAFF_ROLES.includes(user.role)
@@ -585,6 +591,7 @@ export class AuthService {
       session.tokenFamily,
     );
   }
+
   // ─── SHARED LOGOUT (REVOKES CURRENT SESSION IMMEDIATELY) ─
   async logoutByRefreshToken(refreshToken: string) {
     try {
@@ -605,6 +612,7 @@ export class AuthService {
       // Proceed silently if token is already expired/invalid
     }
   }
+
   // ─── SHARED /auth/me PROFILE WITH RESOLVED PERMISSIONS ─
   async getMeFromAuthContext(userId: string, portalScope: PortalScope) {
     const user = await this.prisma.user.findUnique({
@@ -777,7 +785,10 @@ export class AuthService {
       }
 
       if (existing) {
-        if (existing.isSuspended) {
+        if (
+          existing.status !== AccountStatus.ACTIVE ||
+          existing.isSuspended
+        ) {
           throw new ForbiddenException(
             'Your account has been suspended. Please contact support.',
           );
