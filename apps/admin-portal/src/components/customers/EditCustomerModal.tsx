@@ -1,7 +1,7 @@
 // apps/admin-portal/src/components/customers/EditCustomerModal.tsx
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { AdminModal } from '@/components/ui/AdminModal';
 import { AdminButton } from '@/components/ui/AdminButton';
@@ -23,62 +23,35 @@ const INPUT_CLASS =
 
 const LABEL_CLASS = 'block text-[11px] font-semibold text-gray-700 mb-1';
 
-export const EditCustomerModal: React.FC<EditCustomerModalProps> = ({
-  isOpen,
+const EditCustomerFormContent: React.FC<Omit<EditCustomerModalProps, 'isOpen'>> = ({
   onClose,
   customer,
   onSaved,
 }) => {
-  const [form, setForm] = useState<Required<UpdateCustomerPayload>>({
-    firstName: '',
-    lastName: '',
-    phone: '',
-    addressLine1: '',
-    addressLine2: '',
-    city: '',
-    state: '',
-    postalCode: '',
-    country: '',
-    companyName: '',
-    billingName: '',
-    billingAddressLine1: '',
-    billingAddressLine2: '',
-    billingCity: '',
-    billingState: '',
-    billingPostalCode: '',
-    billingCountry: '',
-    taxId: '',
-    currency: 'USD',
-  });
+  const [form, setForm] = useState<Required<UpdateCustomerPayload>>(() => ({
+    firstName: customer.contact.firstName || '',
+    lastName: customer.contact.lastName || '',
+    phone: customer.contact.phone || '',
+    addressLine1: customer.contact.addressLine1 || '',
+    addressLine2: customer.contact.addressLine2 || '',
+    city: customer.contact.city || '',
+    state: customer.contact.state || '',
+    postalCode: customer.contact.postalCode || '',
+    country: customer.contact.country || '',
+    companyName: customer.billing.companyName || '',
+    billingName: customer.billing.billingName || '',
+    billingAddressLine1: customer.billing.billingAddressLine1 || '',
+    billingAddressLine2: customer.billing.billingAddressLine2 || '',
+    billingCity: customer.billing.billingCity || '',
+    billingState: customer.billing.billingState || '',
+    billingPostalCode: customer.billing.billingPostalCode || '',
+    billingCountry: customer.billing.billingCountry || '',
+    taxId: customer.billing.taxId || '',
+    currency: customer.billing.currency || 'USD',
+  }));
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    setError(null);
-    setForm({
-      firstName: customer.contact.firstName || '',
-      lastName: customer.contact.lastName || '',
-      phone: customer.contact.phone || '',
-      addressLine1: customer.contact.addressLine1 || '',
-      addressLine2: customer.contact.addressLine2 || '',
-      city: customer.contact.city || '',
-      state: customer.contact.state || '',
-      postalCode: customer.contact.postalCode || '',
-      country: customer.contact.country || '',
-      companyName: customer.billing.companyName || '',
-      billingName: customer.billing.billingName || '',
-      billingAddressLine1: customer.billing.billingAddressLine1 || '',
-      billingAddressLine2: customer.billing.billingAddressLine2 || '',
-      billingCity: customer.billing.billingCity || '',
-      billingState: customer.billing.billingState || '',
-      billingPostalCode: customer.billing.billingPostalCode || '',
-      billingCountry: customer.billing.billingCountry || '',
-      taxId: customer.billing.taxId || '',
-      currency: customer.billing.currency || 'USD',
-    });
-  }, [isOpen, customer]);
 
   const handleChange =
     (field: keyof Required<UpdateCustomerPayload>) =>
@@ -136,7 +109,7 @@ export const EditCustomerModal: React.FC<EditCustomerModalProps> = ({
 
   return (
     <AdminModal
-      isOpen={isOpen}
+      isOpen
       onClose={isSubmitting ? () => {} : onClose}
       title="Edit Customer Details"
       subtitle="Update permitted contact and billing details. Security-sensitive fields remain locked."
@@ -483,4 +456,12 @@ export const EditCustomerModal: React.FC<EditCustomerModalProps> = ({
       </form>
     </AdminModal>
   );
+};
+
+export const EditCustomerModal: React.FC<EditCustomerModalProps> = ({
+  isOpen,
+  ...rest
+}) => {
+  if (!isOpen) return null;
+  return <EditCustomerFormContent {...rest} />;
 };

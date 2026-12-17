@@ -1,7 +1,7 @@
 // apps/admin-portal/src/components/customers/CustomerActionModals.tsx
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   AlertCircle,
   KeyRound,
@@ -28,24 +28,12 @@ interface SuspendCustomerModalProps {
   onSuspended: (message: string) => void;
 }
 
-export const SuspendCustomerModal: React.FC<SuspendCustomerModalProps> = ({
-  isOpen,
-  onClose,
-  customerId,
-  customerName,
-  customerEmail,
-  onSuspended,
-}) => {
+const SuspendCustomerModalContent: React.FC<
+  Omit<SuspendCustomerModalProps, 'isOpen'>
+> = ({ onClose, customerId, customerName, customerEmail, onSuspended }) => {
   const [reason, setReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (isOpen) {
-      setReason('');
-      setError(null);
-    }
-  }, [isOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,7 +61,7 @@ export const SuspendCustomerModal: React.FC<SuspendCustomerModalProps> = ({
 
   return (
     <AdminModal
-      isOpen={isOpen}
+      isOpen
       onClose={isSubmitting ? () => {} : onClose}
       title="Suspend Customer Login Access"
       subtitle={`${customerName} (${customerEmail})`}
@@ -103,7 +91,6 @@ export const SuspendCustomerModal: React.FC<SuspendCustomerModalProps> = ({
       }
     >
       <form id="suspend-customer-form" onSubmit={handleSubmit} className="space-y-4">
-        {/* Mandatory Business Rule Notice */}
         <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
           <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <p className="leading-relaxed">
@@ -154,6 +141,14 @@ export const SuspendCustomerModal: React.FC<SuspendCustomerModalProps> = ({
   );
 };
 
+export const SuspendCustomerModal: React.FC<SuspendCustomerModalProps> = ({
+  isOpen,
+  ...rest
+}) => {
+  if (!isOpen) return null;
+  return <SuspendCustomerModalContent {...rest} />;
+};
+
 /* ─── 2. REACTIVATE CUSTOMER MODAL ───────────────────────────────── */
 
 interface ReactivateCustomerModalProps {
@@ -165,24 +160,12 @@ interface ReactivateCustomerModalProps {
   onReactivated: (message: string) => void;
 }
 
-export const ReactivateCustomerModal: React.FC<ReactivateCustomerModalProps> = ({
-  isOpen,
-  onClose,
-  customerId,
-  customerName,
-  customerEmail,
-  onReactivated,
-}) => {
+const ReactivateCustomerModalContent: React.FC<
+  Omit<ReactivateCustomerModalProps, 'isOpen'>
+> = ({ onClose, customerId, customerName, customerEmail, onReactivated }) => {
   const [note, setNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (isOpen) {
-      setNote('');
-      setError(null);
-    }
-  }, [isOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -208,7 +191,7 @@ export const ReactivateCustomerModal: React.FC<ReactivateCustomerModalProps> = (
 
   return (
     <AdminModal
-      isOpen={isOpen}
+      isOpen
       onClose={isSubmitting ? () => {} : onClose}
       title="Reactivate Customer Account"
       subtitle={`${customerName} (${customerEmail})`}
@@ -280,6 +263,14 @@ export const ReactivateCustomerModal: React.FC<ReactivateCustomerModalProps> = (
   );
 };
 
+export const ReactivateCustomerModal: React.FC<ReactivateCustomerModalProps> = ({
+  isOpen,
+  ...rest
+}) => {
+  if (!isOpen) return null;
+  return <ReactivateCustomerModalContent {...rest} />;
+};
+
 /* ─── 3. SEND PASSWORD RESET CONFIRMATION MODAL ──────────────────── */
 
 interface ResetPasswordConfirmModalProps {
@@ -291,15 +282,11 @@ interface ResetPasswordConfirmModalProps {
   onSent: (sentAt: string) => void;
 }
 
-export const ResetPasswordConfirmModal: React.FC<
-  ResetPasswordConfirmModalProps
-> = ({ isOpen, onClose, customerId, customerName, customerEmail, onSent }) => {
+const ResetPasswordConfirmModalContent: React.FC<
+  Omit<ResetPasswordConfirmModalProps, 'isOpen'>
+> = ({ onClose, customerId, customerName, customerEmail, onSent }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (isOpen) setError(null);
-  }, [isOpen]);
 
   const handleConfirm = async () => {
     setError(null);
@@ -321,7 +308,7 @@ export const ResetPasswordConfirmModal: React.FC<
 
   return (
     <AdminModal
-      isOpen={isOpen}
+      isOpen
       onClose={isSubmitting ? () => {} : onClose}
       title="Send Password Reset Email"
       subtitle="Trigger the secure customer password-reset workflow"
@@ -378,4 +365,11 @@ export const ResetPasswordConfirmModal: React.FC<
       </div>
     </AdminModal>
   );
+};
+
+export const ResetPasswordConfirmModal: React.FC<
+  ResetPasswordConfirmModalProps
+> = ({ isOpen, ...rest }) => {
+  if (!isOpen) return null;
+  return <ResetPasswordConfirmModalContent {...rest} />;
 };

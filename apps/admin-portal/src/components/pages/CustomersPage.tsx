@@ -90,23 +90,24 @@ export const CustomersPage: React.FC = () => {
     : 'desc') as 'asc' | 'desc';
   const page = Math.max(1, Number(searchParams.get('page')) || 1);
 
-  // Local state for debounced search input
-  const [searchInput, setSearchInput] = useState(urlSearch);
+  // Derived draft state for search input (stays synced with browser Back/Forward without useEffect)
+  const [searchDraft, setSearchDraft] = useState<{ base: string; value: string }>(
+    () => ({ base: urlSearch, value: urlSearch }),
+  );
+  const searchInput =
+    searchDraft.base === urlSearch ? searchDraft.value : urlSearch;
 
   // Data state
   const [items, setItems] = useState<CustomerListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(canRead);
   const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   // Export state
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setSearchInput(urlSearch);
-  }, [urlSearch]);
 
   const updateUrlParams = useCallback(
     (updates: Record<string, string | number | null>) => {
@@ -119,6 +120,8 @@ export const CustomersPage: React.FC = () => {
         }
       }
       const qs = next.toString();
+      setIsLoading(true);
+      setError(null);
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     },
     [pathname, router, searchParams],
@@ -134,35 +137,45 @@ export const CustomersPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [searchInput, urlSearch, updateUrlParams]);
 
-  const loadCustomers = useCallback(async () => {
-    if (!canRead) {
-      setIsLoading(false);
-      return;
-    }
+  // Fetch customer list asynchronously
+  useEffect(() => {
+    if (!canRead) return;
+    let isMounted = true;
 
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await fetchCustomers({
-        page,
-        limit: PAGE_LIMIT,
-        search: urlSearch || undefined,
-        status: statusFilter || undefined,
-        registeredFrom: registeredFrom || undefined,
-        registeredTo: registeredTo || undefined,
-        sortBy,
-        sortOrder,
-      });
-      setItems(res.items);
-      setTotal(res.total);
-      setTotalPages(Math.max(1, res.totalPages));
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to load customer records.',
-      );
-    } finally {
-      setIsLoading(false);
-    }
+    (async () => {
+      try {
+        const res = await fetchCustomers({
+          page,
+          limit: PAGE_LIMIT,
+          search: urlSearch || undefined,
+          status: statusFilter || undefined,
+          registeredFrom: registeredFrom || undefined,
+          registeredTo: registeredTo || undefined,
+          sortBy,
+          sortOrder,
+        });
+        if (isMounted) {
+          setItems(res.items);
+          setTotal(res.total);
+          setTotalPages(Math.max(1, res.totalPages));
+          setError(null);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Failed to load customer records.',
+          );
+        }
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    })();
+
+    return () => {
+      isMounted = false;
+    };
   }, [
     canRead,
     page,
@@ -172,11 +185,14 @@ export const CustomersPage: React.FC = () => {
     registeredTo,
     sortBy,
     sortOrder,
+    reloadTick,
   ]);
 
-  useEffect(() => {
-    loadCustomers();
-  }, [loadCustomers]);
+  const handleRefresh = () => {
+    setIsLoading(true);
+    setError(null);
+    setReloadTick((t) => t + 1);
+  };
 
   const handleSort = (field: CustomerSortField) => {
     if (sortBy === field) {
@@ -198,7 +214,7 @@ export const CustomersPage: React.FC = () => {
   );
 
   const handleClearFilters = () => {
-    setSearchInput('');
+    setSearchDraft({ base: '', value: '' });
     updateUrlParams({
       search: null,
       status: null,
@@ -275,7 +291,7 @@ export const CustomersPage: React.FC = () => {
             variant="secondary"
             size="md"
             icon={<RefreshCw className="w-3.5 h-3.5" />}
-            onClick={loadCustomers}
+            onClick={handleRefresh}
             disabled={isLoading}
           >
             Refresh
@@ -335,7 +351,9 @@ export const CustomersPage: React.FC = () => {
                   id="customer-search"
                   type="text"
                   value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
+                  onChange={(e) =>
+                    setSearchDraft({ base: urlSearch, value: e.target.value })
+                  }
                   placeholder="Name, email, company, or customer ID..."
                   className="w-full bg-gray-50/80 hover:bg-gray-50 focus:bg-white border border-gray-200 rounded-lg py-2 pl-9 pr-3 text-xs font-medium text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-[#e8702a] focus:border-[#e8702a] transition-all"
                 />
@@ -437,7 +455,7 @@ export const CustomersPage: React.FC = () => {
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
               <span>{error}</span>
             </div>
-            <AdminButton variant="secondary" size="sm" onClick={loadCustomers}>
+            <AdminButton variant="secondary" size="sm" onClick={handleRefresh}>
               Retry
             </AdminButton>
           </div>
@@ -541,7 +559,6 @@ export const CustomersPage: React.FC = () => {
                     key={customer.id}
                     className="hover:bg-gray-50/70 transition-colors"
                   >
-                    {/* Customer Name + Company + ID */}
                     <td className="py-3.5 px-5">
                       <div className="flex items-center gap-1.5">
                         <Link
@@ -561,7 +578,6 @@ export const CustomersPage: React.FC = () => {
                       </div>
                     </td>
 
-                    {/* Email & Verification Badge */}
                     <td className="py-3.5 px-5">
                       <div className="text-gray-800 font-medium">
                         {customer.email}
@@ -581,19 +597,16 @@ export const CustomersPage: React.FC = () => {
                       </div>
                     </td>
 
-                    {/* Account Status */}
                     <td className="py-3.5 px-5">
                       <AdminBadge variant={getStatusBadgeVariant(customer.status)}>
                         {formatStatusLabel(customer.status)}
                       </AdminBadge>
                     </td>
 
-                    {/* Registration Date */}
                     <td className="py-3.5 px-5 text-gray-600 whitespace-nowrap">
                       {formatDate(customer.createdAt)}
                     </td>
 
-                    {/* Quick Stats */}
                     <td className="py-3.5 px-5 whitespace-nowrap">
                       <div className="flex items-center gap-2 text-[11px] text-gray-600">
                         <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-700 font-medium">
@@ -607,7 +620,6 @@ export const CustomersPage: React.FC = () => {
                       </div>
                     </td>
 
-                    {/* View Action */}
                     <td className="py-3.5 px-5 text-right">
                       <Link
                         href={`/customers/${customer.id}`}
