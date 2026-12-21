@@ -1,10 +1,10 @@
 // apps/admin-portal/src/components/servers/ServerFormDrawer.tsx
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { AdminModal } from '@/components/ui/AdminModal';
-import { AdminButton } from '@/components/ui/AdminButton';
-import { apiFetch } from '@/lib/api';
+import React, { useState } from "react";
+import { AdminModal } from "@/components/ui/AdminModal";
+import { AdminButton } from "@/components/ui/AdminButton";
+import { apiFetch } from "@/lib/api";
 import type {
   HostingServerItem,
   HypervisorType,
@@ -13,7 +13,7 @@ import type {
   ServerGroupOption,
   PanelConnectionTestResponse,
   HypervisorTestResponse,
-} from '@/types/servers';
+} from "@/types/servers";
 import {
   ChevronDown,
   ChevronRight,
@@ -22,22 +22,22 @@ import {
   Wifi,
   CheckCircle2,
   AlertCircle,
-} from 'lucide-react';
+} from "lucide-react";
 
 interface ServerFormDrawerProps {
   isOpen: boolean;
-  mode: 'create' | 'edit';
+  mode: "create" | "edit";
   initialServer?: HostingServerItem | null;
   serverGroups: ServerGroupOption[];
   onClose: () => void;
   onSaved: (server: HostingServerItem) => void;
 }
 
-const DEFAULT_VERIFY_SSL = process.env.NODE_ENV === 'production';
+const DEFAULT_VERIFY_SSL = process.env.NODE_ENV === "production";
 
 const inputClass =
-  'w-full bg-white border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-[#e8702a] focus:border-[#e8702a] transition-colors';
-const labelClass = 'block text-xs font-medium text-gray-700 mb-1';
+  "w-full bg-white border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-[#e8702a] focus:border-[#e8702a] transition-colors";
+const labelClass = "block text-xs font-medium text-gray-700 mb-1";
 
 function getErrorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
@@ -51,78 +51,90 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
   onClose,
   onSaved,
 }) => {
-  const isEdit = mode === 'edit' && Boolean(initialServer);
+  const isEdit = mode === "edit" && Boolean(initialServer);
 
-  const initialNormalizedProvider: 'HESTIACP' | 'WHM_CPANEL' =
-    initialServer?.providerType === 'WHM_CPANEL' ||
-    initialServer?.providerType === 'WHM' ||
-    initialServer?.providerType === 'CPANEL'
-      ? 'WHM_CPANEL'
-      : 'HESTIACP';
+  const initialNormalizedProvider: "HESTIACP" | "WHM_CPANEL" =
+    initialServer?.providerType === "WHM_CPANEL" ||
+    initialServer?.providerType === "WHM" ||
+    initialServer?.providerType === "CPANEL"
+      ? "WHM_CPANEL"
+      : "HESTIACP";
 
   const initialHvType: HypervisorType = isEdit
-    ? initialServer?.hypervisorType || 'NONE'
-    : 'NONE';
+    ? initialServer?.hypervisorType || "NONE"
+    : "NONE";
   const initialHvCfg = (isEdit ? initialServer?.hypervisorConfig : null) || {};
 
   // Section A: Essential Server Details (4 inputs — hydrated cleanly from initialServer in Edit Mode)
-  const [name, setName] = useState(isEdit ? initialServer?.name || '' : '');
-  const [providerType, setProviderType] = useState<'HESTIACP' | 'WHM_CPANEL'>(
-    isEdit ? initialNormalizedProvider : 'HESTIACP',
+  const [name, setName] = useState(isEdit ? initialServer?.name || "" : "");
+  const [providerType, setProviderType] = useState<"HESTIACP" | "WHM_CPANEL">(
+    isEdit ? initialNormalizedProvider : "HESTIACP",
   );
-  const [hostname, setHostname] = useState(isEdit ? initialServer?.hostname || '' : '');
+  const [hostname, setHostname] = useState(
+    isEdit ? initialServer?.hostname || "" : "",
+  );
   const [apiPort, setApiPort] = useState<number>(
     isEdit
-      ? initialServer?.apiPort || (initialNormalizedProvider === 'WHM_CPANEL' ? 2087 : 8083)
+      ? initialServer?.apiPort ||
+          (initialNormalizedProvider === "WHM_CPANEL" ? 2087 : 8083)
       : 8083,
   );
 
   // Section B: Control Panel Credentials (2 dynamic inputs — NEVER prefill raw secrets)
-  const [accessKey, setAccessKey] = useState('');
-  const [secretKey, setSecretKey] = useState('');
+  const [accessKey, setAccessKey] = useState("");
+  const [secretKey, setSecretKey] = useState("");
   const [username, setUsername] = useState(
-    isEdit && initialNormalizedProvider === 'WHM_CPANEL' && initialServer?.panelKeyPrefix
+    isEdit &&
+      initialNormalizedProvider === "WHM_CPANEL" &&
+      initialServer?.panelKeyPrefix
       ? initialServer.panelKeyPrefix
-      : 'root',
+      : "root",
   );
-  const [apiToken, setApiToken] = useState('');
+  const [apiToken, setApiToken] = useState("");
   const [showPanelSecret, setShowPanelSecret] = useState(false);
 
   // Section C: Collapsible Hypervisor Telemetry (non-secret metadata only)
-  const [isHypervisorOpen, setIsHypervisorOpen] = useState(initialHvType !== 'NONE');
-  const [hypervisorType, setHypervisorType] = useState<HypervisorType>(initialHvType);
+  const [isHypervisorOpen, setIsHypervisorOpen] = useState(
+    initialHvType !== "NONE",
+  );
+  const [hypervisorType, setHypervisorType] =
+    useState<HypervisorType>(initialHvType);
   // Proxmox VE
   const [pveHost, setPveHost] = useState(
-    initialHvType === 'PROXMOX_VE' ? initialHvCfg.host || '' : '',
+    initialHvType === "PROXMOX_VE" ? initialHvCfg.host || "" : "",
   );
   const [pveNode, setPveNode] = useState(
-    initialHvType === 'PROXMOX_VE' ? initialHvCfg.node || '' : '',
+    initialHvType === "PROXMOX_VE" ? initialHvCfg.node || "" : "",
   );
   const [pveVmId, setPveVmId] = useState(
-    initialHvType === 'PROXMOX_VE' && initialHvCfg.vmId ? String(initialHvCfg.vmId) : '',
+    initialHvType === "PROXMOX_VE" && initialHvCfg.vmId
+      ? String(initialHvCfg.vmId)
+      : "",
   );
   const [pveVmType, setPveVmType] = useState<ProxmoxGuestType>(
-    initialHvCfg.vmType || 'qemu',
+    initialHvCfg.vmType || "qemu",
   );
-  const [pveTokenId, setPveTokenId] = useState('');
-  const [pveTokenSecret, setPveTokenSecret] = useState('');
+  const [pveTokenId, setPveTokenId] = useState("");
+  const [pveTokenSecret, setPveTokenSecret] = useState("");
   // Virtualizor
   const [virtApiMode, setVirtApiMode] = useState<VirtualizorApiMode>(
-    initialHvCfg.apiMode || 'ADMIN',
+    initialHvCfg.apiMode || "ADMIN",
   );
   const [virtHost, setVirtHost] = useState(
-    initialHvType === 'VIRTUALIZOR' ? initialHvCfg.host || '' : '',
+    initialHvType === "VIRTUALIZOR" ? initialHvCfg.host || "" : "",
   );
   const [virtPort, setVirtPort] = useState<number>(
-    initialHvType === 'VIRTUALIZOR'
-      ? initialHvCfg.port || (initialHvCfg.apiMode === 'ENDUSER' ? 4083 : 4085)
+    initialHvType === "VIRTUALIZOR"
+      ? initialHvCfg.port || (initialHvCfg.apiMode === "ENDUSER" ? 4083 : 4085)
       : 4085,
   );
   const [virtVpsId, setVirtVpsId] = useState(
-    initialHvType === 'VIRTUALIZOR' && initialHvCfg.vpsId ? String(initialHvCfg.vpsId) : '',
+    initialHvType === "VIRTUALIZOR" && initialHvCfg.vpsId
+      ? String(initialHvCfg.vpsId)
+      : "",
   );
-  const [virtApiKey, setVirtApiKey] = useState('');
-  const [virtApiPass, setVirtApiPass] = useState('');
+  const [virtApiKey, setVirtApiKey] = useState("");
+  const [virtApiPass, setVirtApiPass] = useState("");
   // Shared Hypervisor controls
   const [hvVerifySsl, setHvVerifySsl] = useState<boolean>(
     initialHvCfg.verifySsl ?? DEFAULT_VERIFY_SSL,
@@ -132,33 +144,43 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
   // Section D: Collapsible Advanced & Allocation Settings
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
   const [serverGroupId, setServerGroupId] = useState(
-    isEdit ? initialServer?.serverGroupId || '' : '',
+    isEdit ? initialServer?.serverGroupId || "" : "",
   );
-  const [location, setLocation] = useState(isEdit ? initialServer?.location || '' : '');
+  const [location, setLocation] = useState(
+    isEdit ? initialServer?.location || "" : "",
+  );
   const [maxAccounts, setMaxAccounts] = useState<number>(
     isEdit
-      ? initialServer?.maxAccounts ?? initialServer?.maxHostingAccounts ?? 100
+      ? (initialServer?.maxAccounts ?? initialServer?.maxHostingAccounts ?? 100)
       : 100,
   );
-  const [publicIp, setPublicIp] = useState(isEdit ? initialServer?.publicIp || '' : '');
+  const [publicIp, setPublicIp] = useState(
+    isEdit ? initialServer?.publicIp || "" : "",
+  );
   const [ns1, setNs1] = useState(
     isEdit
-      ? initialServer?.ns1 || initialServer?.nameservers?.[0] || 'ns1.serversalad.com'
-      : 'ns1.serversalad.com',
+      ? initialServer?.ns1 ||
+          initialServer?.nameservers?.[0] ||
+          "ns1.serversalad.com"
+      : "ns1.serversalad.com",
   );
   const [ns2, setNs2] = useState(
     isEdit
-      ? initialServer?.ns2 || initialServer?.nameservers?.[1] || 'ns2.serversalad.com'
-      : 'ns2.serversalad.com',
+      ? initialServer?.ns2 ||
+          initialServer?.nameservers?.[1] ||
+          "ns2.serversalad.com"
+      : "ns2.serversalad.com",
   );
   const [defaultPackage, setDefaultPackage] = useState(
-    isEdit ? initialServer?.defaultPackage || 'default' : 'default',
+    isEdit ? initialServer?.defaultPackage || "default" : "default",
   );
   const [panelVerifySsl, setPanelVerifySsl] = useState<boolean>(
-    isEdit ? initialServer?.verifySsl ?? DEFAULT_VERIFY_SSL : DEFAULT_VERIFY_SSL,
+    isEdit
+      ? (initialServer?.verifySsl ?? DEFAULT_VERIFY_SSL)
+      : DEFAULT_VERIFY_SSL,
   );
   const [allocationEnabled, setAllocationEnabled] = useState<boolean>(
-    isEdit ? initialServer?.allocationEnabled ?? true : true,
+    isEdit ? (initialServer?.allocationEnabled ?? true) : true,
   );
 
   // Interactive test & submission state
@@ -166,22 +188,24 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
   const [panelTestState, setPanelTestState] =
     useState<PanelConnectionTestResponse | null>(null);
   const [isTestingPanel, setIsTestingPanel] = useState(false);
-  const [hvTestState, setHvTestState] = useState<HypervisorTestResponse | null>(null);
+  const [hvTestState, setHvTestState] = useState<HypervisorTestResponse | null>(
+    null,
+  );
   const [isTestingHv, setIsTestingHv] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [submitError, setSubmitError] = useState('');
+  const [submitError, setSubmitError] = useState("");
 
-  const handleProviderChange = (next: 'HESTIACP' | 'WHM_CPANEL') => {
+  const handleProviderChange = (next: "HESTIACP" | "WHM_CPANEL") => {
     setProviderType(next);
-    setApiPort(next === 'WHM_CPANEL' ? 2087 : 8083);
+    setApiPort(next === "WHM_CPANEL" ? 2087 : 8083);
     setPanelTestState(null);
     setFieldErrors({});
   };
 
   const handleVirtModeChange = (nextMode: VirtualizorApiMode) => {
     setVirtApiMode(nextMode);
-    setVirtPort(nextMode === 'ENDUSER' ? 4083 : 4085);
+    setVirtPort(nextMode === "ENDUSER" ? 4083 : 4085);
     setHvTestState(null);
   };
 
@@ -196,22 +220,24 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
     !initialServer?.hasHypervisorCredentials;
 
   const buildHypervisorPayload = () => {
-    if (hypervisorType === 'PROXMOX_VE') {
+    if (hypervisorType === "PROXMOX_VE") {
       return {
         host: pveHost.trim(),
         node: pveNode.trim(),
         vmId: pveVmId ? Number(pveVmId) : undefined,
         vmType: pveVmType,
         ...(pveTokenId.trim() ? { tokenId: pveTokenId.trim() } : {}),
-        ...(pveTokenSecret.trim() ? { tokenSecret: pveTokenSecret.trim() } : {}),
+        ...(pveTokenSecret.trim()
+          ? { tokenSecret: pveTokenSecret.trim() }
+          : {}),
         verifySsl: hvVerifySsl,
       };
     }
-    if (hypervisorType === 'VIRTUALIZOR') {
+    if (hypervisorType === "VIRTUALIZOR") {
       return {
         apiMode: virtApiMode,
         host: virtHost.trim(),
-        port: Number(virtPort) || (virtApiMode === 'ENDUSER' ? 4083 : 4085),
+        port: Number(virtPort) || (virtApiMode === "ENDUSER" ? 4083 : 4085),
         vpsId: virtVpsId ? Number(virtVpsId) : undefined,
         ...(virtApiKey.trim() ? { apiKey: virtApiKey.trim() } : {}),
         ...(virtApiPass.trim() ? { apiPass: virtApiPass.trim() } : {}),
@@ -223,38 +249,49 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
 
   const validateForm = (): boolean => {
     const errors: Record<string, string> = {};
-    if (!name.trim()) errors.name = 'Server name is required.';
-    if (!hostname.trim()) errors.hostname = 'Hostname or IP is required.';
+    if (!name.trim()) errors.name = "Server name is required.";
+    if (!hostname.trim()) errors.hostname = "Hostname or IP is required.";
     if (!apiPort || apiPort < 1 || apiPort > 65535) {
-      errors.apiPort = 'Port must be between 1 and 65535.';
+      errors.apiPort = "Port must be between 1 and 65535.";
     }
 
-    if (providerType === 'HESTIACP') {
-      if (needsPanelCreds && !accessKey.trim()) errors.accessKey = 'Access key is required.';
-      if (needsPanelCreds && !secretKey.trim()) errors.secretKey = 'Secret key is required.';
+    if (providerType === "HESTIACP") {
+      if (needsPanelCreds && !accessKey.trim())
+        errors.accessKey = "Access key is required.";
+      if (needsPanelCreds && !secretKey.trim())
+        errors.secretKey = "Secret key is required.";
     } else {
-      if (needsPanelCreds && !username.trim()) errors.username = 'WHM username is required.';
-      if (needsPanelCreds && !apiToken.trim()) errors.apiToken = 'API token is required.';
+      if (needsPanelCreds && !username.trim())
+        errors.username = "WHM username is required.";
+      if (needsPanelCreds && !apiToken.trim())
+        errors.apiToken = "API token is required.";
     }
 
-    if (hypervisorType === 'PROXMOX_VE') {
-      if (!pveHost.trim()) errors.pveHost = 'Proxmox API URL is required.';
-      if (!pveNode.trim()) errors.pveNode = 'Node name is required.';
-      if (!pveVmId || Number(pveVmId) < 1) errors.pveVmId = 'Valid VM / CT ID is required.';
-      if (needsHvCreds && !pveTokenId.trim()) errors.pveTokenId = 'API Token ID is required.';
+    if (hypervisorType === "PROXMOX_VE") {
+      if (!pveHost.trim()) errors.pveHost = "Proxmox API URL is required.";
+      if (!pveNode.trim()) errors.pveNode = "Node name is required.";
+      if (!pveVmId || Number(pveVmId) < 1)
+        errors.pveVmId = "Valid VM / CT ID is required.";
+      if (needsHvCreds && !pveTokenId.trim())
+        errors.pveTokenId = "API Token ID is required.";
       if (needsHvCreds && !pveTokenSecret.trim()) {
-        errors.pveTokenSecret = 'API Token Secret is required.';
+        errors.pveTokenSecret = "API Token Secret is required.";
       }
-    } else if (hypervisorType === 'VIRTUALIZOR') {
-      if (!virtHost.trim()) errors.virtHost = 'Virtualizor host is required.';
-      if (!virtVpsId || Number(virtVpsId) < 1) errors.virtVpsId = 'Valid VPS ID is required.';
-      if (needsHvCreds && !virtApiKey.trim()) errors.virtApiKey = 'API Key is required.';
-      if (needsHvCreds && !virtApiPass.trim()) errors.virtApiPass = 'API Password is required.';
+    } else if (hypervisorType === "VIRTUALIZOR") {
+      if (!virtHost.trim()) errors.virtHost = "Virtualizor host is required.";
+      if (!virtVpsId || Number(virtVpsId) < 1)
+        errors.virtVpsId = "Valid VPS ID is required.";
+      if (needsHvCreds && !virtApiKey.trim())
+        errors.virtApiKey = "API Key is required.";
+      if (needsHvCreds && !virtApiPass.trim())
+        errors.virtApiPass = "API Password is required.";
     }
 
     setFieldErrors(errors);
     if (
-      Object.keys(errors).some((k) => k.startsWith('pve') || k.startsWith('virt'))
+      Object.keys(errors).some(
+        (k) => k.startsWith("pve") || k.startsWith("virt"),
+      )
     ) {
       setIsHypervisorOpen(true);
     }
@@ -263,7 +300,10 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
 
   const handleTestPanelConnection = async () => {
     if (!hostname.trim()) {
-      setFieldErrors((prev) => ({ ...prev, hostname: 'Enter hostname or IP first.' }));
+      setFieldErrors((prev) => ({
+        ...prev,
+        hostname: "Enter hostname or IP first.",
+      }));
       return;
     }
     setIsTestingPanel(true);
@@ -275,7 +315,7 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
         hostname: hostname.trim(),
         apiPort: Number(apiPort),
         verifySsl: panelVerifySsl,
-        ...(providerType === 'HESTIACP'
+        ...(providerType === "HESTIACP"
           ? {
               ...(accessKey.trim() ? { accessKey: accessKey.trim() } : {}),
               ...(secretKey.trim() ? { secretKey: secretKey.trim() } : {}),
@@ -287,8 +327,8 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
       };
 
       const res = await apiFetch<PanelConnectionTestResponse>(
-        '/admin/servers/test-connection',
-        { method: 'POST', body: JSON.stringify(payload) },
+        "/admin/servers/test-connection",
+        { method: "POST", body: JSON.stringify(payload) },
       );
 
       setPanelTestState(res);
@@ -299,7 +339,7 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
       setPanelTestState({
         connected: false,
         latencyMs: 0,
-        message: getErrorMessage(err, 'Connection test failed.'),
+        message: getErrorMessage(err, "Connection test failed."),
       });
     } finally {
       setIsTestingPanel(false);
@@ -314,9 +354,9 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
     setHvTestState(null);
     try {
       const res = await apiFetch<HypervisorTestResponse>(
-        '/admin/servers/test-hypervisor',
+        "/admin/servers/test-hypervisor",
         {
-          method: 'POST',
+          method: "POST",
           body: JSON.stringify({
             ...(isEdit && initialServer ? { serverId: initialServer.id } : {}),
             hypervisorType,
@@ -329,7 +369,7 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
       setHvTestState({
         connected: false,
         latencyMs: 0,
-        message: getErrorMessage(err, 'Hypervisor test failed.'),
+        message: getErrorMessage(err, "Hypervisor test failed."),
       });
     } finally {
       setIsTestingHv(false);
@@ -341,7 +381,7 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
     if (isSubmitting || !validateForm()) return;
 
     setIsSubmitting(true);
-    setSubmitError('');
+    setSubmitError("");
 
     try {
       const payload: Record<string, unknown> = {
@@ -353,7 +393,7 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
       };
 
       // Section B credentials
-      if (providerType === 'HESTIACP') {
+      if (providerType === "HESTIACP") {
         if (accessKey.trim()) payload.accessKey = accessKey.trim();
         if (secretKey.trim()) payload.secretKey = secretKey.trim();
       } else {
@@ -362,12 +402,16 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
       }
 
       // Section C hypervisor (only send when selected)
-      if (hypervisorType !== 'NONE') {
+      if (hypervisorType !== "NONE") {
         payload.hypervisor = buildHypervisorPayload();
       }
 
       // Section D advanced fields
-      if (serverGroupId) payload.serverGroupId = serverGroupId;
+      if (isEdit) {
+        payload.serverGroupId = serverGroupId || null;
+      } else if (serverGroupId) {
+        payload.serverGroupId = serverGroupId;
+      }
       if (location.trim()) payload.location = location.trim();
       if (maxAccounts) payload.maxAccounts = Number(maxAccounts);
       if (publicIp.trim()) payload.publicIp = publicIp.trim();
@@ -380,9 +424,9 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
       const saved = await apiFetch<HostingServerItem>(
         isEdit && initialServer
           ? `/admin/servers/${initialServer.id}`
-          : '/admin/servers',
+          : "/admin/servers",
         {
-          method: isEdit ? 'PATCH' : 'POST',
+          method: isEdit ? "PATCH" : "POST",
           body: JSON.stringify(payload),
         },
       );
@@ -390,7 +434,9 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
       onSaved(saved);
       onClose();
     } catch (err: unknown) {
-      setSubmitError(getErrorMessage(err, 'Unable to save server configuration.'));
+      setSubmitError(
+        getErrorMessage(err, "Unable to save server configuration."),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -400,11 +446,11 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
     <AdminModal
       isOpen={isOpen}
       onClose={onClose}
-      title={isEdit ? `Edit ${initialServer?.name}` : 'Add Hosting Server'}
+      title={isEdit ? `Edit ${initialServer?.name}` : "Add Hosting Server"}
       subtitle={
         isEdit
-          ? 'Update control panel, hypervisor telemetry, or allocation settings.'
-          : 'Enter the 6 core connection details. Advanced & hypervisor options are optional.'
+          ? "Update control panel, hypervisor telemetry, or allocation settings."
+          : "Enter the 6 core connection details. Advanced & hypervisor options are optional."
       }
       maxWidth="xl"
       footer={
@@ -438,7 +484,7 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
               isLoading={isSubmitting}
               onClick={() => handleSubmit()}
             >
-              {isEdit ? 'Save Changes' : 'Add Server'}
+              {isEdit ? "Save Changes" : "Add Server"}
             </AdminButton>
           </div>
         </div>
@@ -458,8 +504,8 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
           <div
             className={`flex items-start gap-2 rounded-lg border px-3 py-2.5 text-xs ${
               panelTestState.connected
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-rose-200 bg-rose-50 text-rose-700'
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : "border-rose-200 bg-rose-50 text-rose-700"
             }`}
           >
             {panelTestState.connected ? (
@@ -490,7 +536,9 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
               className={inputClass}
             />
             {fieldErrors.name && (
-              <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.name}</p>
+              <p className="text-[11px] text-rose-600 mt-1">
+                {fieldErrors.name}
+              </p>
             )}
           </div>
 
@@ -502,7 +550,9 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
               id="srv-provider"
               value={providerType}
               onChange={(e) =>
-                handleProviderChange(e.target.value as 'HESTIACP' | 'WHM_CPANEL')
+                handleProviderChange(
+                  e.target.value as "HESTIACP" | "WHM_CPANEL",
+                )
               }
               className={inputClass}
             >
@@ -525,7 +575,9 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                 className={`${inputClass} font-mono`}
               />
               {fieldErrors.hostname && (
-                <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.hostname}</p>
+                <p className="text-[11px] text-rose-600 mt-1">
+                  {fieldErrors.hostname}
+                </p>
               )}
             </div>
 
@@ -543,7 +595,9 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                 className={`${inputClass} font-mono`}
               />
               {fieldErrors.apiPort && (
-                <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.apiPort}</p>
+                <p className="text-[11px] text-rose-600 mt-1">
+                  {fieldErrors.apiPort}
+                </p>
               )}
             </div>
           </div>
@@ -553,18 +607,21 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
         <section className="space-y-3.5 pt-4 border-t border-gray-100">
           <div className="flex items-center justify-between">
             <h4 className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-              {providerType === 'HESTIACP'
-                ? 'HestiaCP API Credentials'
-                : 'WHM / cPanel API Credentials'}
+              {providerType === "HESTIACP"
+                ? "HestiaCP API Credentials"
+                : "WHM / cPanel API Credentials"}
             </h4>
-            <span className="text-[10px] text-gray-400">AES-256-GCM encrypted</span>
+            <span className="text-[10px] text-gray-400">
+              AES-256-GCM encrypted
+            </span>
           </div>
 
-          {providerType === 'HESTIACP' ? (
+          {providerType === "HESTIACP" ? (
             <>
               <div>
                 <label className={labelClass} htmlFor="hestia-access-key">
-                  Access Key {!isEdit && <span className="text-rose-500">*</span>}
+                  Access Key{" "}
+                  {!isEdit && <span className="text-rose-500">*</span>}
                 </label>
                 <input
                   id="hestia-access-key"
@@ -573,14 +630,16 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                   placeholder={
                     isEdit && initialServer?.panelKeyPrefix
                       ? `${initialServer.panelKeyPrefix} (Leave blank to keep existing)`
-                      : 'HestiaCP API access key'
+                      : "HestiaCP API access key"
                   }
                   value={accessKey}
                   onChange={(e) => setAccessKey(e.target.value)}
                   className={`${inputClass} font-mono`}
                 />
                 {fieldErrors.accessKey && (
-                  <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.accessKey}</p>
+                  <p className="text-[11px] text-rose-600 mt-1">
+                    {fieldErrors.accessKey}
+                  </p>
                 )}
               </div>
 
@@ -590,32 +649,37 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                   htmlFor="hestia-secret-key"
                 >
                   <span>
-                    Secret Key {!isEdit && <span className="text-rose-500">*</span>}
+                    Secret Key{" "}
+                    {!isEdit && <span className="text-rose-500">*</span>}
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowPanelSecret((s) => !s)}
                     className="text-gray-400 hover:text-gray-700 cursor-pointer"
-                    aria-label={showPanelSecret ? 'Hide secret key' : 'Show secret key'}
+                    aria-label={
+                      showPanelSecret ? "Hide secret key" : "Show secret key"
+                    }
                   >
                     {showPanelSecret ? <EyeOff size={13} /> : <Eye size={13} />}
                   </button>
                 </label>
                 <input
                   id="hestia-secret-key"
-                  type={showPanelSecret ? 'text' : 'password'}
+                  type={showPanelSecret ? "text" : "password"}
                   autoComplete="new-password"
                   placeholder={
                     isEdit
-                      ? '•••••••• (Leave blank to keep existing)'
-                      : 'HestiaCP API secret key'
+                      ? "•••••••• (Leave blank to keep existing)"
+                      : "HestiaCP API secret key"
                   }
                   value={secretKey}
                   onChange={(e) => setSecretKey(e.target.value)}
                   className={`${inputClass} font-mono`}
                 />
                 {fieldErrors.secretKey && (
-                  <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.secretKey}</p>
+                  <p className="text-[11px] text-rose-600 mt-1">
+                    {fieldErrors.secretKey}
+                  </p>
                 )}
               </div>
             </>
@@ -623,7 +687,8 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
             <>
               <div>
                 <label className={labelClass} htmlFor="whm-username">
-                  WHM Username {!isEdit && <span className="text-rose-500">*</span>}
+                  WHM Username{" "}
+                  {!isEdit && <span className="text-rose-500">*</span>}
                 </label>
                 <input
                   id="whm-username"
@@ -635,7 +700,9 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                   className={`${inputClass} font-mono`}
                 />
                 {fieldErrors.username && (
-                  <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.username}</p>
+                  <p className="text-[11px] text-rose-600 mt-1">
+                    {fieldErrors.username}
+                  </p>
                 )}
               </div>
 
@@ -645,30 +712,37 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                   htmlFor="whm-api-token"
                 >
                   <span>
-                    API Token {!isEdit && <span className="text-rose-500">*</span>}
+                    API Token{" "}
+                    {!isEdit && <span className="text-rose-500">*</span>}
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowPanelSecret((s) => !s)}
                     className="text-gray-400 hover:text-gray-700 cursor-pointer"
-                    aria-label={showPanelSecret ? 'Hide API token' : 'Show API token'}
+                    aria-label={
+                      showPanelSecret ? "Hide API token" : "Show API token"
+                    }
                   >
                     {showPanelSecret ? <EyeOff size={13} /> : <Eye size={13} />}
                   </button>
                 </label>
                 <input
                   id="whm-api-token"
-                  type={showPanelSecret ? 'text' : 'password'}
+                  type={showPanelSecret ? "text" : "password"}
                   autoComplete="new-password"
                   placeholder={
-                    isEdit ? '•••••••• (Leave blank to keep existing)' : 'WHM API Token'
+                    isEdit
+                      ? "•••••••• (Leave blank to keep existing)"
+                      : "WHM API Token"
                   }
                   value={apiToken}
                   onChange={(e) => setApiToken(e.target.value)}
                   className={`${inputClass} font-mono`}
                 />
                 {fieldErrors.apiToken && (
-                  <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.apiToken}</p>
+                  <p className="text-[11px] text-rose-600 mt-1">
+                    {fieldErrors.apiToken}
+                  </p>
                 )}
               </div>
             </>
@@ -687,9 +761,9 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                 Hypervisor Telemetry (Optional)
               </span>
               <span className="block text-[11px] text-gray-400">
-                {hypervisorType === 'NONE'
-                  ? 'Using control panel metrics by default'
-                  : `Linked: ${hypervisorType === 'PROXMOX_VE' ? 'Proxmox VE' : 'Virtualizor'}`}
+                {hypervisorType === "NONE"
+                  ? "Using control panel metrics by default"
+                  : `Linked: ${hypervisorType === "PROXMOX_VE" ? "Proxmox VE" : "Virtualizor"}`}
               </span>
             </div>
             {isHypervisorOpen ? (
@@ -720,7 +794,7 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                 </select>
               </div>
 
-              {hypervisorType === 'PROXMOX_VE' && (
+              {hypervisorType === "PROXMOX_VE" && (
                 <>
                   <div>
                     <label className={labelClass} htmlFor="pve-host">
@@ -735,7 +809,9 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                       className={`${inputClass} font-mono`}
                     />
                     {fieldErrors.pveHost && (
-                      <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.pveHost}</p>
+                      <p className="text-[11px] text-rose-600 mt-1">
+                        {fieldErrors.pveHost}
+                      </p>
                     )}
                   </div>
 
@@ -753,7 +829,9 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                         className={`${inputClass} font-mono`}
                       />
                       {fieldErrors.pveNode && (
-                        <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.pveNode}</p>
+                        <p className="text-[11px] text-rose-600 mt-1">
+                          {fieldErrors.pveNode}
+                        </p>
                       )}
                     </div>
 
@@ -771,7 +849,9 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                         className={`${inputClass} font-mono`}
                       />
                       {fieldErrors.pveVmId && (
-                        <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.pveVmId}</p>
+                        <p className="text-[11px] text-rose-600 mt-1">
+                          {fieldErrors.pveVmId}
+                        </p>
                       )}
                     </div>
 
@@ -795,7 +875,8 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
 
                   <div>
                     <label className={labelClass} htmlFor="pve-token-id">
-                      API Token ID {!isEdit && <span className="text-rose-500">*</span>}
+                      API Token ID{" "}
+                      {!isEdit && <span className="text-rose-500">*</span>}
                     </label>
                     <input
                       id="pve-token-id"
@@ -804,17 +885,20 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                       placeholder={
                         isEdit && initialServer?.hypervisorKeyPrefix
                           ? `${initialServer.hypervisorKeyPrefix} (Leave blank to keep existing)`
-                          : 'monitor@pve!serversalad'
+                          : "monitor@pve!serversalad"
                       }
                       value={pveTokenId}
                       onChange={(e) => setPveTokenId(e.target.value)}
                       className={`${inputClass} font-mono`}
                     />
                     <p className="text-[11px] text-gray-400 mt-1">
-                      Recommended: assign read-only <code className="font-mono">PVEAuditor</code> role.
+                      Recommended: assign read-only{" "}
+                      <code className="font-mono">PVEAuditor</code> role.
                     </p>
                     {fieldErrors.pveTokenId && (
-                      <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.pveTokenId}</p>
+                      <p className="text-[11px] text-rose-600 mt-1">
+                        {fieldErrors.pveTokenId}
+                      </p>
                     )}
                   </div>
 
@@ -824,24 +908,29 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                       htmlFor="pve-token-secret"
                     >
                       <span>
-                        API Token Secret {!isEdit && <span className="text-rose-500">*</span>}
+                        API Token Secret{" "}
+                        {!isEdit && <span className="text-rose-500">*</span>}
                       </span>
                       <button
                         type="button"
                         onClick={() => setShowHvSecret((s) => !s)}
                         className="text-gray-400 hover:text-gray-700 cursor-pointer"
                       >
-                        {showHvSecret ? <EyeOff size={13} /> : <Eye size={13} />}
+                        {showHvSecret ? (
+                          <EyeOff size={13} />
+                        ) : (
+                          <Eye size={13} />
+                        )}
                       </button>
                     </label>
                     <input
                       id="pve-token-secret"
-                      type={showHvSecret ? 'text' : 'password'}
+                      type={showHvSecret ? "text" : "password"}
                       autoComplete="new-password"
                       placeholder={
                         isEdit
-                          ? '•••••••• (Leave blank to keep existing)'
-                          : 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
+                          ? "•••••••• (Leave blank to keep existing)"
+                          : "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
                       }
                       value={pveTokenSecret}
                       onChange={(e) => setPveTokenSecret(e.target.value)}
@@ -856,29 +945,29 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                 </>
               )}
 
-              {hypervisorType === 'VIRTUALIZOR' && (
+              {hypervisorType === "VIRTUALIZOR" && (
                 <>
                   <div>
                     <label className={labelClass}>API Mode</label>
                     <div className="grid grid-cols-2 gap-1.5 p-1 bg-gray-100 rounded-lg">
                       <button
                         type="button"
-                        onClick={() => handleVirtModeChange('ADMIN')}
+                        onClick={() => handleVirtModeChange("ADMIN")}
                         className={`py-1.5 px-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                          virtApiMode === 'ADMIN'
-                            ? 'bg-white text-gray-900 shadow-2xs'
-                            : 'text-gray-500 hover:text-gray-800'
+                          virtApiMode === "ADMIN"
+                            ? "bg-white text-gray-900 shadow-2xs"
+                            : "text-gray-500 hover:text-gray-800"
                         }`}
                       >
                         Admin API (Port 4085)
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleVirtModeChange('ENDUSER')}
+                        onClick={() => handleVirtModeChange("ENDUSER")}
                         className={`py-1.5 px-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                          virtApiMode === 'ENDUSER'
-                            ? 'bg-white text-gray-900 shadow-2xs'
-                            : 'text-gray-500 hover:text-gray-800'
+                          virtApiMode === "ENDUSER"
+                            ? "bg-white text-gray-900 shadow-2xs"
+                            : "text-gray-500 hover:text-gray-800"
                         }`}
                       >
                         Enduser API (Port 4083)
@@ -889,7 +978,8 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <div className="sm:col-span-3">
                       <label className={labelClass} htmlFor="virt-host">
-                        Virtualizor Host <span className="text-rose-500">*</span>
+                        Virtualizor Host{" "}
+                        <span className="text-rose-500">*</span>
                       </label>
                       <input
                         id="virt-host"
@@ -900,7 +990,9 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                         className={`${inputClass} font-mono`}
                       />
                       {fieldErrors.virtHost && (
-                        <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.virtHost}</p>
+                        <p className="text-[11px] text-rose-600 mt-1">
+                          {fieldErrors.virtHost}
+                        </p>
                       )}
                     </div>
 
@@ -934,13 +1026,16 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                       className={`${inputClass} font-mono`}
                     />
                     {fieldErrors.virtVpsId && (
-                      <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.virtVpsId}</p>
+                      <p className="text-[11px] text-rose-600 mt-1">
+                        {fieldErrors.virtVpsId}
+                      </p>
                     )}
                   </div>
 
                   <div>
                     <label className={labelClass} htmlFor="virt-apikey">
-                      API Key {!isEdit && <span className="text-rose-500">*</span>}
+                      API Key{" "}
+                      {!isEdit && <span className="text-rose-500">*</span>}
                     </label>
                     <input
                       id="virt-apikey"
@@ -949,14 +1044,16 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                       placeholder={
                         isEdit && initialServer?.hypervisorKeyPrefix
                           ? `${initialServer.hypervisorKeyPrefix} (Leave blank to keep existing)`
-                          : 'Virtualizor API Key'
+                          : "Virtualizor API Key"
                       }
                       value={virtApiKey}
                       onChange={(e) => setVirtApiKey(e.target.value)}
                       className={`${inputClass} font-mono`}
                     />
                     {fieldErrors.virtApiKey && (
-                      <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.virtApiKey}</p>
+                      <p className="text-[11px] text-rose-600 mt-1">
+                        {fieldErrors.virtApiKey}
+                      </p>
                     )}
                   </div>
 
@@ -966,24 +1063,29 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                       htmlFor="virt-apipass"
                     >
                       <span>
-                        API Password {!isEdit && <span className="text-rose-500">*</span>}
+                        API Password{" "}
+                        {!isEdit && <span className="text-rose-500">*</span>}
                       </span>
                       <button
                         type="button"
                         onClick={() => setShowHvSecret((s) => !s)}
                         className="text-gray-400 hover:text-gray-700 cursor-pointer"
                       >
-                        {showHvSecret ? <EyeOff size={13} /> : <Eye size={13} />}
+                        {showHvSecret ? (
+                          <EyeOff size={13} />
+                        ) : (
+                          <Eye size={13} />
+                        )}
                       </button>
                     </label>
                     <input
                       id="virt-apipass"
-                      type={showHvSecret ? 'text' : 'password'}
+                      type={showHvSecret ? "text" : "password"}
                       autoComplete="new-password"
                       placeholder={
                         isEdit
-                          ? '•••••••• (Leave blank to keep existing)'
-                          : 'Virtualizor API Password'
+                          ? "•••••••• (Leave blank to keep existing)"
+                          : "Virtualizor API Password"
                       }
                       value={virtApiPass}
                       onChange={(e) => setVirtApiPass(e.target.value)}
@@ -998,10 +1100,12 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                 </>
               )}
 
-              {hypervisorType !== 'NONE' && (
+              {hypervisorType !== "NONE" && (
                 <>
                   <label className="flex items-center justify-between py-1 cursor-pointer">
-                    <span className="text-xs text-gray-700">Verify Hypervisor SSL</span>
+                    <span className="text-xs text-gray-700">
+                      Verify Hypervisor SSL
+                    </span>
                     <input
                       type="checkbox"
                       checked={hvVerifySsl}
@@ -1025,7 +1129,9 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                     {hvTestState && (
                       <span
                         className={`text-[11px] font-medium ${
-                          hvTestState.connected ? 'text-emerald-700' : 'text-rose-600'
+                          hvTestState.connected
+                            ? "text-emerald-700"
+                            : "text-rose-600"
                         }`}
                       >
                         {hvTestState.message}
@@ -1077,7 +1183,7 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                     {serverGroups.map((g) => (
                       <option key={g.id} value={g.id}>
                         {g.name}
-                        {g.region ? ` (${g.region})` : ''}
+                        {g.region ? ` (${g.region})` : ""}
                       </option>
                     ))}
                   </select>
@@ -1177,8 +1283,8 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                         onClick={() => setDefaultPackage(pkg)}
                         className={`px-2 py-0.5 rounded text-[11px] font-mono border cursor-pointer transition-colors ${
                           defaultPackage === pkg
-                            ? 'bg-orange-50 border-[#e8702a] text-[#e8702a]'
-                            : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'
+                            ? "bg-orange-50 border-[#e8702a] text-[#e8702a]"
+                            : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
                         }`}
                       >
                         {pkg}
@@ -1190,7 +1296,9 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
 
               <div className="space-y-2 pt-1">
                 <label className="flex items-center justify-between py-1 cursor-pointer">
-                  <span className="text-xs text-gray-700">Verify Panel SSL</span>
+                  <span className="text-xs text-gray-700">
+                    Verify Panel SSL
+                  </span>
                   <input
                     type="checkbox"
                     checked={panelVerifySsl}
@@ -1200,7 +1308,9 @@ export const ServerFormDrawer: React.FC<ServerFormDrawerProps> = ({
                 </label>
 
                 <label className="flex items-center justify-between py-1 cursor-pointer">
-                  <span className="text-xs text-gray-700">Enable Auto-Allocation</span>
+                  <span className="text-xs text-gray-700">
+                    Enable Auto-Allocation
+                  </span>
                   <input
                     type="checkbox"
                     checked={allocationEnabled}

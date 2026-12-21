@@ -20,6 +20,7 @@ import { HestiaProviderService } from './providers/hestia/hestia-provider.servic
 import { WhmProviderService } from './providers/whm/whm-provider.service.js';
 import { ProxmoxProviderService } from './providers/hypervisor/proxmox-provider.service.js';
 import { VirtualizorProviderService } from './providers/hypervisor/virtualizor-provider.service.js';
+import { isServerCompatibleWithGroup } from '../server-groups/server-groups.utils.js';
 import {
   CreateServerDto,
   UpdateServerDto,
@@ -90,9 +91,7 @@ export class HostingServersService {
 
     if (hypervisorType === HypervisorType.VIRTUALIZOR) {
       if (!input.host || !input.vpsId) {
-        throw new BadRequestException(
-          'Virtualizor requires Host and VPS ID.',
-        );
+        throw new BadRequestException('Virtualizor requires Host and VPS ID.');
       }
       const apiMode = input.apiMode ?? 'ADMIN';
       return {
@@ -112,7 +111,9 @@ export class HostingServersService {
    */
   private sanitizeServer(server: any) {
     const { credential, metrics, ...safeServer } = server;
-    const ns = Array.isArray(safeServer.nameservers) ? safeServer.nameservers : [];
+    const ns = Array.isArray(safeServer.nameservers)
+      ? safeServer.nameservers
+      : [];
 
     return {
       ...safeServer,
@@ -127,7 +128,8 @@ export class HostingServersService {
             })),
           }
         : {}),
-      maxAccounts: safeServer.maxHostingAccounts ?? safeServer.accountsLimit ?? 100,
+      maxAccounts:
+        safeServer.maxHostingAccounts ?? safeServer.accountsLimit ?? 100,
       ns1: ns[0] ?? 'ns1.serversalad.com',
       ns2: ns[1] ?? 'ns2.serversalad.com',
       hasCredentialsConfigured: Boolean(credential?.apiSecretEncrypted),
@@ -160,8 +162,32 @@ export class HostingServersService {
   async getServerGroups() {
     return this.prisma.serverGroup.findMany({
       orderBy: { name: 'asc' },
-      select: { id: true, name: true, region: true, description: true },
+      select: {
+        id: true,
+        name: true,
+        region: true,
+        description: true,
+        providerType: true,
+      },
     });
+  }
+
+  private async assertGroupCompatible(
+    serverGroupId: string,
+    serverProvider: ProviderType,
+  ) {
+    const group = await this.prisma.serverGroup.findUnique({
+      where: { id: serverGroupId },
+      select: { id: true, name: true, providerType: true },
+    });
+    if (!group) {
+      throw new BadRequestException('Selected server group does not exist.');
+    }
+    if (!isServerCompatibleWithGroup(group.providerType, serverProvider)) {
+      throw new BadRequestException(
+        `Server provider (${serverProvider}) is incompatible with server group "${group.name}" (${group.providerType}).`,
+      );
+    }
   }
 
   async getAllServers() {
@@ -223,7 +249,9 @@ export class HostingServersService {
       where: { hostname: safeHost },
     });
     if (existing) {
-      throw new ConflictException(`Server with hostname ${safeHost} already exists`);
+      throw new ConflictException(
+        `Server with hostname ${safeHost} already exists`,
+      );
     }
 
     const normalizedProvider = this.normalizeProvider(dto.providerType);
@@ -231,9 +259,13 @@ export class HostingServersService {
 
     // Validate required Section B credentials on create
     const panelAccessKey =
-      normalizedProvider === 'HESTIACP' ? dto.accessKey?.trim() : dto.username?.trim();
+      normalizedProvider === 'HESTIACP'
+        ? dto.accessKey?.trim()
+        : dto.username?.trim();
     const panelSecret =
-      normalizedProvider === 'HESTIACP' ? dto.secretKey?.trim() : dto.apiToken?.trim();
+      normalizedProvider === 'HESTIACP'
+        ? dto.secretKey?.trim()
+        : dto.apiToken?.trim();
 
     if (!panelAccessKey || !panelSecret) {
       throw new BadRequestException(
@@ -245,7 +277,10 @@ export class HostingServersService {
 
     // Validate optional Section C hypervisor credentials if enabled
     const hypervisorType = dto.hypervisorType ?? HypervisorType.NONE;
-    const hypervisorMeta = this.buildHypervisorMetadata(hypervisorType, dto.hypervisor);
+    const hypervisorMeta = this.buildHypervisorMetadata(
+      hypervisorType,
+      dto.hypervisor,
+    );
     let hvAccessKey: string | null = null;
     let hvSecret: string | null = null;
 
@@ -280,51 +315,80 @@ export class HostingServersService {
         ? `${panelUrl}/api/`
         : `${panelUrl}/json-api/`;
 
-    const server = await this.prisma.hostingServer.create({
-      data: {
-        name: dto.name.trim(),
-        hostname: safeHost,
-        ipAddress: dto.publicIp?.trim() || safeHost,
-        publicIp: dto.publicIp?.trim() || null,
-        apiPort,
-        verifySsl,
-        nameservers,
-        defaultPackage: dto.defaultPackage?.trim() || 'default',
-        location: dto.location?.trim() || null,
-        providerType:
-          normalizedProvider === 'HESTIACP'
-            ? ProviderType.HESTIACP
-            : ProviderType.WHM_CPANEL,
-        serverType: ServerType.SHARED_HOSTING, // Auto-derived for HESTIACP & WHM_CPANEL
-        panelUrl,
-        apiEndpoint,
-        hypervisorType,
-        hypervisorConfig: hypervisorMeta,
-        serverGroupId: dto.serverGroupId || null,
-        maxHostingAccounts: maxAccounts,
-        accountsLimit: maxAccounts,
-        status: ServerStatus.ACTIVE,
-        connectionStatus: ConnectionStatus.UNKNOWN,
-        healthStatus: HealthStatus.UNKNOWN,
-        allocationEnabled,
-        credential: {
-          create: {
-            apiAccessKeyEncrypted: this.cryptoService.encrypt(panelAccessKey),
-            apiSecretEncrypted: this.cryptoService.encrypt(panelSecret),
-            panelKeyPrefix:
-              normalizedProvider === 'WHM_CPANEL'
-                ? panelAccessKey
-                : this.cryptoService.maskIdentifier(panelAccessKey),
-            hypervisorAccessKeyEncrypted: hvAccessKey
-              ? this.cryptoService.encrypt(hvAccessKey)
-              : null,
-            hypervisorSecretEncrypted: hvSecret
-              ? this.cryptoService.encrypt(hvSecret)
-              : null,
-            hypervisorKeyPrefix: this.cryptoService.maskIdentifier(hvAccessKey),
+    const canonicalProvider =
+      normalizedProvider === 'HESTIACP'
+        ? ProviderType.HESTIACP
+        : ProviderType.WHM_CPANEL;
+
+    if (dto.serverGroupId) {
+      await this.assertGroupCompatible(dto.serverGroupId, canonicalProvider);
+    }
+
+    const server = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.hostingServer.create({
+        data: {
+          name: dto.name.trim(),
+          hostname: safeHost,
+          ipAddress: dto.publicIp?.trim() || safeHost,
+          publicIp: dto.publicIp?.trim() || null,
+          apiPort,
+          verifySsl,
+          nameservers,
+          defaultPackage: dto.defaultPackage?.trim() || 'default',
+          location: dto.location?.trim() || null,
+          providerType: canonicalProvider,
+          serverType: ServerType.SHARED_HOSTING, // Auto-derived for HESTIACP & WHM_CPANEL
+          panelUrl,
+          apiEndpoint,
+          hypervisorType,
+          hypervisorConfig: hypervisorMeta,
+          serverGroupId: dto.serverGroupId || null,
+          maxHostingAccounts: maxAccounts,
+          accountsLimit: maxAccounts,
+          status: ServerStatus.ACTIVE,
+          connectionStatus: ConnectionStatus.UNKNOWN,
+          healthStatus: HealthStatus.UNKNOWN,
+          allocationEnabled,
+          credential: {
+            create: {
+              apiAccessKeyEncrypted: this.cryptoService.encrypt(panelAccessKey),
+              apiSecretEncrypted: this.cryptoService.encrypt(panelSecret),
+              panelKeyPrefix:
+                normalizedProvider === 'WHM_CPANEL'
+                  ? panelAccessKey
+                  : this.cryptoService.maskIdentifier(panelAccessKey),
+              hypervisorAccessKeyEncrypted: hvAccessKey
+                ? this.cryptoService.encrypt(hvAccessKey)
+                : null,
+              hypervisorSecretEncrypted: hvSecret
+                ? this.cryptoService.encrypt(hvSecret)
+                : null,
+              hypervisorKeyPrefix:
+                this.cryptoService.maskIdentifier(hvAccessKey),
+            },
           },
         },
-      },
+      });
+
+      if (dto.serverGroupId) {
+        await tx.serverGroupMembership.upsert({
+          where: {
+            serverGroupId_serverId: {
+              serverGroupId: dto.serverGroupId,
+              serverId: created.id,
+            },
+          },
+          update: {},
+          create: {
+            serverGroupId: dto.serverGroupId,
+            serverId: created.id,
+            priority: 1,
+            isAllocationEnabled: true,
+          },
+        });
+      }
+
+      return created;
     });
 
     await this.recordAuditLog(actor, 'SERVER_CREATED', server.id, {
@@ -334,6 +398,7 @@ export class HostingServersService {
       apiPort: server.apiPort,
       hypervisorType: server.hypervisorType,
       allocationEnabled: server.allocationEnabled,
+      serverGroupId: dto.serverGroupId || null,
       maxAccounts,
     });
 
@@ -356,28 +421,36 @@ export class HostingServersService {
         where: { hostname: safeHost },
       });
       if (clash) {
-        throw new ConflictException(`Server with hostname ${safeHost} already exists`);
+        throw new ConflictException(
+          `Server with hostname ${safeHost} already exists`,
+        );
       }
     }
 
     const effectiveProvider = dto.providerType ?? existing.providerType;
     const normalizedProvider = this.normalizeProvider(effectiveProvider);
-    const apiPort = dto.apiPort ?? existing.apiPort ?? this.defaultApiPort(effectiveProvider);
+    const apiPort =
+      dto.apiPort ?? existing.apiPort ?? this.defaultApiPort(effectiveProvider);
     const hypervisorType = dto.hypervisorType ?? existing.hypervisorType;
 
     const hypervisorMeta =
       dto.hypervisorType !== undefined || dto.hypervisor !== undefined
         ? this.buildHypervisorMetadata(
             hypervisorType,
-            dto.hypervisor ?? (existing.hypervisorConfig as HypervisorInputDto | undefined),
+            dto.hypervisor ??
+              (existing.hypervisorConfig as HypervisorInputDto | undefined),
           )
         : undefined;
 
     // Validate all credential requirements BEFORE performing any database mutation
     const panelAccessKey =
-      normalizedProvider === 'HESTIACP' ? dto.accessKey?.trim() : dto.username?.trim();
+      normalizedProvider === 'HESTIACP'
+        ? dto.accessKey?.trim()
+        : dto.username?.trim();
     const panelSecret =
-      normalizedProvider === 'HESTIACP' ? dto.secretKey?.trim() : dto.apiToken?.trim();
+      normalizedProvider === 'HESTIACP'
+        ? dto.secretKey?.trim()
+        : dto.apiToken?.trim();
 
     const hvAccessKey =
       hypervisorType === HypervisorType.PROXMOX_VE
@@ -413,7 +486,8 @@ export class HostingServersService {
     // Edit Mode Secret Preservation: only overwrite an encrypted secret if a new non-empty value was provided
     const credUpdates: Prisma.HostingServerCredentialUncheckedUpdateInput = {};
     if (panelAccessKey) {
-      credUpdates.apiAccessKeyEncrypted = this.cryptoService.encrypt(panelAccessKey);
+      credUpdates.apiAccessKeyEncrypted =
+        this.cryptoService.encrypt(panelAccessKey);
       credUpdates.panelKeyPrefix =
         normalizedProvider === 'WHM_CPANEL'
           ? panelAccessKey
@@ -423,21 +497,29 @@ export class HostingServersService {
       credUpdates.apiSecretEncrypted = this.cryptoService.encrypt(panelSecret);
     }
 
-    if (hypervisorType === HypervisorType.NONE && dto.hypervisorType === HypervisorType.NONE) {
+    if (
+      hypervisorType === HypervisorType.NONE &&
+      dto.hypervisorType === HypervisorType.NONE
+    ) {
       credUpdates.hypervisorAccessKeyEncrypted = null;
       credUpdates.hypervisorSecretEncrypted = null;
       credUpdates.hypervisorKeyPrefix = null;
     } else {
       if (hvAccessKey) {
-        credUpdates.hypervisorAccessKeyEncrypted = this.cryptoService.encrypt(hvAccessKey);
-        credUpdates.hypervisorKeyPrefix = this.cryptoService.maskIdentifier(hvAccessKey);
+        credUpdates.hypervisorAccessKeyEncrypted =
+          this.cryptoService.encrypt(hvAccessKey);
+        credUpdates.hypervisorKeyPrefix =
+          this.cryptoService.maskIdentifier(hvAccessKey);
       }
       if (hvSecret) {
-        credUpdates.hypervisorSecretEncrypted = this.cryptoService.encrypt(hvSecret);
+        credUpdates.hypervisorSecretEncrypted =
+          this.cryptoService.encrypt(hvSecret);
       }
     }
 
-    const existingNs = Array.isArray(existing.nameservers) ? existing.nameservers : [];
+    const existingNs = Array.isArray(existing.nameservers)
+      ? existing.nameservers
+      : [];
     const nameservers =
       dto.ns1 !== undefined || dto.ns2 !== undefined
         ? [
@@ -452,7 +534,16 @@ export class HostingServersService {
         ? `${panelUrl}/api/`
         : `${panelUrl}/json-api/`;
 
-    // Atomic transaction: server config + encrypted credentials + audit log commit together
+    const nextServerGroupId =
+      dto.serverGroupId !== undefined
+        ? dto.serverGroupId || null
+        : existing.serverGroupId;
+
+    if (dto.serverGroupId !== undefined && nextServerGroupId) {
+      await this.assertGroupCompatible(nextServerGroupId, effectiveProvider);
+    }
+
+    // Atomic transaction: server config + group membership + encrypted credentials + audit log
     await this.prisma.$transaction(async (tx) => {
       await tx.hostingServer.update({
         where: { id },
@@ -463,7 +554,10 @@ export class HostingServersService {
           panelUrl,
           apiEndpoint,
           ...(dto.publicIp !== undefined
-            ? { publicIp: dto.publicIp || null, ipAddress: dto.publicIp || safeHost }
+            ? {
+                publicIp: dto.publicIp || null,
+                ipAddress: dto.publicIp || safeHost,
+              }
             : {}),
           ...(dto.providerType !== undefined
             ? {
@@ -474,9 +568,14 @@ export class HostingServersService {
                 serverType: ServerType.SHARED_HOSTING,
               }
             : {}),
-          ...(dto.location !== undefined ? { location: dto.location || null } : {}),
+          ...(dto.location !== undefined
+            ? { location: dto.location || null }
+            : {}),
           ...(dto.maxAccounts !== undefined
-            ? { maxHostingAccounts: dto.maxAccounts, accountsLimit: dto.maxAccounts }
+            ? {
+                maxHostingAccounts: dto.maxAccounts,
+                accountsLimit: dto.maxAccounts,
+              }
             : {}),
           ...(dto.defaultPackage !== undefined
             ? { defaultPackage: dto.defaultPackage || 'default' }
@@ -487,27 +586,64 @@ export class HostingServersService {
             : {}),
           ...(dto.status !== undefined ? { status: dto.status } : {}),
           ...(dto.serverGroupId !== undefined
-            ? { serverGroupId: dto.serverGroupId || null }
+            ? { serverGroupId: nextServerGroupId }
             : {}),
           ...(nameservers ? { nameservers } : {}),
           ...(dto.hypervisorType !== undefined ? { hypervisorType } : {}),
-          ...(hypervisorMeta !== undefined ? { hypervisorConfig: hypervisorMeta } : {}),
+          ...(hypervisorMeta !== undefined
+            ? { hypervisorConfig: hypervisorMeta }
+            : {}),
         },
       });
+
+      // Keep ServerGroupMembership in sync when Server Group is changed from Edit Server
+      if (dto.serverGroupId !== undefined) {
+        if (
+          existing.serverGroupId &&
+          existing.serverGroupId !== nextServerGroupId
+        ) {
+          await tx.serverGroupMembership.deleteMany({
+            where: {
+              serverGroupId: existing.serverGroupId,
+              serverId: id,
+            },
+          });
+        }
+        if (nextServerGroupId) {
+          await tx.serverGroupMembership.upsert({
+            where: {
+              serverGroupId_serverId: {
+                serverGroupId: nextServerGroupId,
+                serverId: id,
+              },
+            },
+            update: {},
+            create: {
+              serverGroupId: nextServerGroupId,
+              serverId: id,
+              priority: 1,
+              isAllocationEnabled: true,
+            },
+          });
+        }
+      }
 
       if (Object.keys(credUpdates).length > 0) {
         await tx.hostingServerCredential.upsert({
           where: { hostingServerId: id },
           create: {
             hostingServerId: id,
-            apiAccessKeyEncrypted: (credUpdates.apiAccessKeyEncrypted as string) ?? null,
-            apiSecretEncrypted: (credUpdates.apiSecretEncrypted as string) ?? null,
+            apiAccessKeyEncrypted:
+              (credUpdates.apiAccessKeyEncrypted as string) ?? null,
+            apiSecretEncrypted:
+              (credUpdates.apiSecretEncrypted as string) ?? null,
             panelKeyPrefix: (credUpdates.panelKeyPrefix as string) ?? null,
             hypervisorAccessKeyEncrypted:
               (credUpdates.hypervisorAccessKeyEncrypted as string) ?? null,
             hypervisorSecretEncrypted:
               (credUpdates.hypervisorSecretEncrypted as string) ?? null,
-            hypervisorKeyPrefix: (credUpdates.hypervisorKeyPrefix as string) ?? null,
+            hypervisorKeyPrefix:
+              (credUpdates.hypervisorKeyPrefix as string) ?? null,
           },
           update: credUpdates,
         });
@@ -536,15 +672,23 @@ export class HostingServersService {
     return this.getServerById(id);
   }
 
-  async toggleAllocation(id: string, actor: AdminActor, explicitState?: boolean) {
-    const server = await this.prisma.hostingServer.findUnique({ where: { id } });
+  async toggleAllocation(
+    id: string,
+    actor: AdminActor,
+    explicitState?: boolean,
+  ) {
+    const server = await this.prisma.hostingServer.findUnique({
+      where: { id },
+    });
     if (!server) throw new NotFoundException('Hosting server not found');
 
-    const newState = explicitState !== undefined ? explicitState : !server.allocationEnabled;
+    const newState =
+      explicitState !== undefined ? explicitState : !server.allocationEnabled;
 
     if (
       newState &&
-      (server.status === ServerStatus.DISABLED || server.status === ServerStatus.OFFLINE)
+      (server.status === ServerStatus.DISABLED ||
+        server.status === ServerStatus.OFFLINE)
     ) {
       throw new BadRequestException(
         'Cannot enable allocation on a disabled or offline server',
@@ -660,10 +804,14 @@ export class HostingServersService {
         );
       }
       if (savedServer.credential?.apiAccessKeyEncrypted && !accessKey) {
-        accessKey = this.cryptoService.decrypt(savedServer.credential.apiAccessKeyEncrypted);
+        accessKey = this.cryptoService.decrypt(
+          savedServer.credential.apiAccessKeyEncrypted,
+        );
       }
       if (savedServer.credential?.apiSecretEncrypted && !secret) {
-        secret = this.cryptoService.decrypt(savedServer.credential.apiSecretEncrypted);
+        secret = this.cryptoService.decrypt(
+          savedServer.credential.apiSecretEncrypted,
+        );
       }
     }
 
@@ -695,13 +843,22 @@ export class HostingServersService {
       include: { credential: true },
     });
     if (!server) throw new NotFoundException('Hosting server not found');
-    if (!server.credential?.apiAccessKeyEncrypted || !server.credential?.apiSecretEncrypted) {
-      throw new BadRequestException('No control panel credentials configured for this server');
+    if (
+      !server.credential?.apiAccessKeyEncrypted ||
+      !server.credential?.apiSecretEncrypted
+    ) {
+      throw new BadRequestException(
+        'No control panel credentials configured for this server',
+      );
     }
 
     const startedAt = new Date();
-    const accessKey = this.cryptoService.decrypt(server.credential.apiAccessKeyEncrypted);
-    const secret = this.cryptoService.decrypt(server.credential.apiSecretEncrypted);
+    const accessKey = this.cryptoService.decrypt(
+      server.credential.apiAccessKeyEncrypted,
+    );
+    const secret = this.cryptoService.decrypt(
+      server.credential.apiSecretEncrypted,
+    );
     const normalized = this.normalizeProvider(server.providerType);
 
     const result =
@@ -763,7 +920,8 @@ export class HostingServersService {
       return {
         connected: false,
         latencyMs: 0,
-        message: 'Select Proxmox VE or Virtualizor to test hypervisor telemetry.',
+        message:
+          'Select Proxmox VE or Virtualizor to test hypervisor telemetry.',
       };
     }
 
@@ -784,7 +942,8 @@ export class HostingServersService {
         where: { id: dto.serverId },
         include: { credential: true },
       });
-      const savedCfg = (savedServer?.hypervisorConfig as Record<string, any> | null) ?? {};
+      const savedCfg =
+        (savedServer?.hypervisorConfig as Record<string, any> | null) ?? {};
       const requestedHost =
         dto.hypervisorType === HypervisorType.PROXMOX_VE
           ? assertSafeBaseUrl(hv.host || '', 'Proxmox API URL')
@@ -805,7 +964,9 @@ export class HostingServersService {
         );
       }
       if (savedServer.credential?.hypervisorSecretEncrypted && !secret) {
-        secret = this.cryptoService.decrypt(savedServer.credential.hypervisorSecretEncrypted);
+        secret = this.cryptoService.decrypt(
+          savedServer.credential.hypervisorSecretEncrypted,
+        );
       }
     }
 

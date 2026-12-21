@@ -218,6 +218,7 @@ model HostingService {
   plan            HostingPlan    @relation(fields: [planId], references: [id])
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
+  allocationRecords AllocationRecord[]
 }
 
 model Invoice {
@@ -297,6 +298,7 @@ model HostingProduct {
   whmPackageName  String?
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
+  serverGroupLinks ProductServerGroup[]
 
   @@index([slug])
   @@index([published])
@@ -366,16 +368,95 @@ enum HealthStatus {
   UNKNOWN
 }
 
-// --- SERVER GROUPS ---
+enum AllocationStrategy {
+  PRIORITY_FIRST
+  LEAST_LOADED
+  FILL_FIRST
+  ROUND_ROBIN
+}
+
+// --- SERVER GROUPS & AUTO-ALLOCATION ---
 
 model ServerGroup {
-  id          String          @id @default(uuid())
-  name        String          @unique
-  description String?
-  region      String?
-  servers     HostingServer[]
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  id                       String                  @id @default(uuid())
+  name                     String                  @unique
+  slug                     String                  @unique
+  description              String?
+  region                   String?
+  providerType             ProviderType            @default(HESTIACP)
+  serverType               ServerType              @default(SHARED_HOSTING)
+  allocationStrategy       AllocationStrategy      @default(LEAST_LOADED)
+  capacityThresholdPercent Int                     @default(85)
+  isActive                 Boolean                 @default(true)
+
+  // Preserved legacy 1:N relation + new normalized M:N membership, products, and allocation history
+  servers                  HostingServer[]
+  memberships              ServerGroupMembership[]
+  productLinks             ProductServerGroup[]
+  allocationRecords        AllocationRecord[]
+
+  createdAt                DateTime                @default(now())
+  updatedAt                DateTime                @updatedAt
+
+  @@index([providerType])
+  @@index([serverType])
+  @@index([isActive])
+}
+
+model ServerGroupMembership {
+  id                  String        @id @default(uuid())
+  serverGroupId       String
+  serverId            String
+  priority            Int           @default(1) // Lower number = higher priority
+  isAllocationEnabled Boolean       @default(true)
+
+  serverGroup         ServerGroup   @relation(fields: [serverGroupId], references: [id], onDelete: Cascade)
+  server              HostingServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  @@unique([serverGroupId, serverId])
+  @@index([serverGroupId])
+  @@index([serverId])
+}
+
+model ProductServerGroup {
+  id            String         @id @default(uuid())
+  productId     String
+  serverGroupId String
+  priority      Int            @default(1)
+
+  product       HostingProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  serverGroup   ServerGroup    @relation(fields: [serverGroupId], references: [id], onDelete: Cascade)
+
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@unique([productId, serverGroupId])
+  @@index([productId])
+  @@index([serverGroupId])
+}
+
+model AllocationRecord {
+  id                String             @id @default(uuid())
+  serverGroupId     String?
+  serverId          String?
+  hostingServiceId  String?
+  strategyUsed      AllocationStrategy
+  reason            String             @db.Text
+  allocatedByUserId String?            // null = automated provisioning, userId = manual/admin
+
+  // SetNull preserves historical allocation audit rows if a group/server/service is later removed
+  serverGroup       ServerGroup?       @relation(fields: [serverGroupId], references: [id], onDelete: SetNull)
+  server            HostingServer?     @relation(fields: [serverId], references: [id], onDelete: SetNull)
+  hostingService    HostingService?    @relation(fields: [hostingServiceId], references: [id], onDelete: SetNull)
+
+  createdAt         DateTime           @default(now())
+
+  @@index([serverGroupId, createdAt])
+  @@index([serverId, createdAt])
+  @@index([hostingServiceId])
 }
 
 // --- 1. EXTENDED HOSTING SERVER MODEL ---
@@ -437,6 +518,8 @@ model HostingServer {
   metrics               HostingServerMetric[]
   syncLogs              HostingServerSyncLog[]
   services              HostingService[]
+  groupMemberships      ServerGroupMembership[]
+  allocationRecords     AllocationRecord[]
 
   createdAt             DateTime                 @default(now())
   updatedAt             DateTime                 @updatedAt

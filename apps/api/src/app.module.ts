@@ -11,6 +11,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { HostingServersModule } from './hosting-servers/hosting-servers.module.js';
+import { ServerGroupsModule } from './server-groups/server-groups.module.js';
 import { HostingModule } from './hosting/hosting.module.js';
 
 @Module({
@@ -23,6 +24,7 @@ import { HostingModule } from './hosting/hosting.module.js';
     CatalogModule,
     AdminModule,
     HostingServersModule,
+    ServerGroupsModule,
     HostingModule,
   ],
   controllers: [AppController],
