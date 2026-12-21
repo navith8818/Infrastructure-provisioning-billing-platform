@@ -22,6 +22,19 @@ import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { InternalServerErrorException } from '@nestjs/common'; // merge into existing @nestjs/common import
 import { OAuth2Client } from 'google-auth-library';
 import { GoogleAuthDto } from './dto/google-auth.dto.js';
+import { AccountStatus, PortalScope, Role } from '@prisma/client';
+import { PermissionsService } from '../authorization/permissions.service.js';
+import { AccessRevocationService } from '../authorization/access-revocation.service.js';
+import {
+  STAFF_ROLES,
+  type JwtAccessPayload,
+  type JwtRefreshPayload,
+} from '../authorization/auth-context.interface.js';
+
+// Precomputed dummy bcrypt hash for constant-time anti-enumeration when user does not exist
+const DUMMY_PASSWORD_HASH =
+  '$2a$12$C6UzMDM.H6dfI/f/IKxGhu5u6c2o9h9tN0F8xL9m5r8mQ0R6K8z7S';
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 const OTP_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
 const PROOF_TOKEN_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes
@@ -29,19 +42,26 @@ const RESEND_COOLDOWN_MS = 60 * 1000; // 60 seconds
 const MAX_OTP_ATTEMPTS = 5;
 const MX_LOOKUP_TIMEOUT_MS = 5000;
 
+export interface RequestClientMeta {
+  ipAddress?: string;
+  userAgent?: string;
+}
+
 @Injectable()
 export class AuthService {
+  private readonly googleClient: OAuth2Client;
+  private readonly googleClientId: string;
 
-    private readonly googleClient: OAuth2Client;
-    private readonly googleClientId: string;
-
-    constructor(
+  constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
     private configService: ConfigService,
     private mailService: MailService,
+    private permissionsService: PermissionsService,
+    private accessRevocationService: AccessRevocationService,
   ) {
-    this.googleClientId = this.configService.get<string>('GOOGLE_CLIENT_ID') || '';
+    this.googleClientId =
+      this.configService.get<string>('GOOGLE_CLIENT_ID') || '';
     this.googleClient = new OAuth2Client(this.googleClientId);
   }
 
@@ -59,18 +79,24 @@ export class AuthService {
     });
 
     if (existingUser) {
-      throw new ConflictException('Email is already registered. Please sign in instead.');
+      throw new ConflictException(
+        'Email is already registered. Please sign in instead.',
+      );
     }
 
     // 3. Enforce 60-second resend cooldown
-    const existingVerification = await this.prisma.emailVerification.findUnique({
-      where: { email },
-    });
+    const existingVerification = await this.prisma.emailVerification.findUnique(
+      {
+        where: { email },
+      },
+    );
 
     if (existingVerification) {
       const elapsedMs = Date.now() - existingVerification.lastSentAt.getTime();
       if (elapsedMs < RESEND_COOLDOWN_MS) {
-        const retryAfterSeconds = Math.ceil((RESEND_COOLDOWN_MS - elapsedMs) / 1000);
+        const retryAfterSeconds = Math.ceil(
+          (RESEND_COOLDOWN_MS - elapsedMs) / 1000,
+        );
         throw new HttpException(
           `Please wait ${retryAfterSeconds} seconds before requesting a new code.`,
           HttpStatus.TOO_MANY_REQUESTS,
@@ -168,7 +194,9 @@ export class AuthService {
 
     // Generate single-use 256-bit proof token (valid for 15 minutes)
     const verificationProofToken = crypto.randomBytes(32).toString('hex');
-    const proofTokenHash = this.sha256(`${email}:proof:${verificationProofToken}`);
+    const proofTokenHash = this.sha256(
+      `${email}:proof:${verificationProofToken}`,
+    );
     const proofExpiresAt = new Date(Date.now() + PROOF_TOKEN_EXPIRY_MS);
 
     // Clear otpHash so the same OTP cannot be replayed
@@ -248,10 +276,7 @@ export class AuthService {
       });
     });
 
-    const tokens = await this.generateTokens(user.id, user.email, user.role);
-    await this.updateRefreshToken(user.id, tokens.refreshToken);
-
-    return tokens;
+    return this.issueSessionTokens(user, PortalScope.CUSTOMER_PORTAL);
   }
 
   // ─── PRIVATE SECURITY HELPERS ──────────────────────────
@@ -276,7 +301,10 @@ export class AuthService {
       const records = await Promise.race([
         dns.resolveMx(domain),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('DNS_TIMEOUT')), MX_LOOKUP_TIMEOUT_MS),
+          setTimeout(
+            () => reject(new Error('DNS_TIMEOUT')),
+            MX_LOOKUP_TIMEOUT_MS,
+          ),
         ),
       ]);
 
@@ -293,131 +321,292 @@ export class AuthService {
     }
   }
 
-  // LOGIN 
-    // LOGIN
-  async login(dto: LoginDto) {
+  // ─── SHARED SESSION ISSUANCE (USED BY CUSTOMER LOGIN, REGISTER, GOOGLE, STAFF LOGIN) ──
+  private async issueSessionTokens(
+    user: { id: string; role: Role; tokenVersion: number },
+    portalScope: PortalScope,
+    meta?: { ipAddress?: string; userAgent?: string },
+    existingTokenFamily?: string,
+  ) {
+    const sessionId = crypto.randomUUID();
+    const tokenFamily = existingTokenFamily ?? crypto.randomUUID();
+    const expiresAt = new Date(Date.now() + SEVEN_DAYS_MS);
+    const accessPayload: JwtAccessPayload = {
+      sub: user.id,
+      role: user.role,
+      tokenVersion: user.tokenVersion,
+      sessionId,
+      portalScope,
+    };
+    const refreshPayload: JwtRefreshPayload = {
+      sub: user.id,
+      sessionId,
+      tokenFamily,
+      portalScope,
+    };
+    const [accessToken, refreshToken] = await Promise.all([
+      this.jwtService.signAsync(accessPayload, {
+        secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
+        expiresIn: (this.configService.get<string>('JWT_ACCESS_EXPIRES_IN') ||
+          '15m') as any,
+      }),
+      this.jwtService.signAsync(refreshPayload, {
+        secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
+        expiresIn: (this.configService.get<string>('JWT_REFRESH_EXPIRES_IN') ||
+          '7d') as any,
+      }),
+    ]);
+    const tokenHash = this.sha256(refreshToken);
+    await this.prisma.$transaction([
+      this.prisma.userSession.create({
+        data: {
+          id: sessionId,
+          userId: user.id,
+          tokenHash,
+          tokenFamily,
+          portalScope,
+          ipAddress: meta?.ipAddress?.slice(0, 64) ?? null,
+          userAgent: meta?.userAgent?.slice(0, 255) ?? null,
+          expiresAt,
+        },
+      }),
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: { lastLoginAt: new Date() },
+      }),
+    ]);
+    return { accessToken, refreshToken, sessionId };
+  }
+  // ─── CUSTOMER LOGIN ────────────────────────────────────
+  async login(
+    dto: LoginDto,
+    meta?: { ipAddress?: string; userAgent?: string },
+  ) {
     const email = dto.email.trim().toLowerCase();
-
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    // Constant-time bcrypt check even when user does not exist (anti-enumeration)
+    const passwordHash = user?.password ?? DUMMY_PASSWORD_HASH;
+    const matches = await bcrypt.compare(dto.password, passwordHash);
+    if (!user || !user.password || !matches) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+    if (user.status !== AccountStatus.ACTIVE || user.isSuspended) {
+      throw new ForbiddenException(
+        'Your account is suspended or deactivated. Please contact support.',
+      );
+    }
+    return this.issueSessionTokens(user, PortalScope.CUSTOMER_PORTAL, meta);
+  }
+  // ─── STAFF LOGIN (POST /auth/staff/login) ──────────────
+  async staffLogin(
+    dto: LoginDto,
+    meta?: { ipAddress?: string; userAgent?: string },
+  ) {
+    const email = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
       where: { email },
+      include: { staffProfile: true },
     });
-
-    if (!user) {
-      throw new UnauthorizedException('Invalid email or password');
+    // Constant-time verification (prevents timing-based email enumeration)
+    const passwordHash = user?.password ?? DUMMY_PASSWORD_HASH;
+    const passwordMatches = await bcrypt.compare(dto.password, passwordHash);
+    if (!user || !user.password || !passwordMatches) {
+      if (user) {
+        await this.prisma.auditLog.create({
+          data: {
+            actorId: user.id,
+            actorEmail: user.email,
+            actorRole: user.role,
+            action: 'STAFF_LOGIN_FAILED',
+            entityType: 'User',
+            entityId: user.id,
+            metadata: {
+              reason: 'INVALID_CREDENTIALS',
+              ipAddress: meta?.ipAddress ?? null,
+            },
+          },
+        });
+      }
+      throw new UnauthorizedException('Invalid staff credentials');
     }
-
-    if (user.isSuspended) {
-      throw new ForbiddenException(
-        'Your account has been suspended. Please contact support.',
-      );
-    }
-
-    if (!user.password) {
-      throw new UnauthorizedException(
-        'This account uses Google Sign-In. Please continue with Google or set a password via Forgot Password.',
-      );
-    }
-
-    const passwordMatches = await bcrypt.compare(dto.password, user.password);
-
-    if (!passwordMatches) {
-      throw new UnauthorizedException('Invalid email or password');
-    }
-
-    const tokens = await this.generateTokens(user.id, user.email, user.role);
-    await this.updateRefreshToken(user.id, tokens.refreshToken);
-
-    return tokens;
-  }
-
-  // ─── REFRESH TOKENS ────────────────────────────────────
-  async refreshTokens(userId: string, refreshToken: string) {
-    
-    // 1. Find the user
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-    });
-
-    if (!user || !user.refreshToken || user.isSuspended) {
-      throw new ForbiddenException('Access denied');
-    }
-
-    // 2. Reject if user doesn't exist or has no stored refresh token (logged out)
-    if (!user || !user.refreshToken) {
-      throw new ForbiddenException('Access denied');
-    }
-
-    // 3. Compare the provided refresh token with the stored hash
-    const tokenMatches = await bcrypt.compare(refreshToken, user.refreshToken);
-
-    if (!tokenMatches) {
-      throw new ForbiddenException('Access denied');
-    }
-
-    // 4. Rotate: generate new token pair and update stored hash
-    const tokens = await this.generateTokens(user.id, user.email, user.role);
-    await this.updateRefreshToken(user.id, tokens.refreshToken);
-
-    return tokens;
-  }
-
-  // Verify token from cookie, rotate tokens, and update database
-  async refreshTokensFromCookie(refreshToken: string) {
-    try {
-      const payload = await this.jwtService.verifyAsync(refreshToken, {
-
-        secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
-
+    // Strict Staff Role Gate — reject CUSTOMER accounts
+    if (!STAFF_ROLES.includes(user.role)) {
+      await this.prisma.auditLog.create({
+        data: {
+          actorId: user.id,
+          actorEmail: user.email,
+          actorRole: user.role,
+          action: 'STAFF_LOGIN_FAILED',
+          entityType: 'User',
+          entityId: user.id,
+          metadata: {
+            reason: 'NON_STAFF_ROLE',
+            ipAddress: meta?.ipAddress ?? null,
+          },
+        },
       });
-
-      return await this.refreshTokens(payload.sub, refreshToken);
-
-    } catch {
-      
-      throw new ForbiddenException('Invalid or expired refresh token');
-
+      throw new ForbiddenException(
+        'Access denied: Staff authorization required.',
+      );
     }
+    // Enforce account & staff profile active status
+    if (
+      user.status !== AccountStatus.ACTIVE ||
+      user.isSuspended ||
+      (user.staffProfile && !user.staffProfile.isActive)
+    ) {
+      await this.prisma.auditLog.create({
+        data: {
+          actorId: user.id,
+          actorEmail: user.email,
+          actorRole: user.role,
+          action: 'STAFF_LOGIN_FAILED',
+          entityType: 'User',
+          entityId: user.id,
+          metadata: { reason: 'ACCOUNT_INACTIVE', status: user.status },
+        },
+      });
+      throw new ForbiddenException(
+        'Your staff account has been suspended or deactivated. Contact an administrator.',
+      );
+    }
+    const [tokens, permissions] = await Promise.all([
+      this.issueSessionTokens(user, PortalScope.ADMIN_PORTAL, meta),
+      this.permissionsService.resolveUserPermissions(user.id, user.role),
+    ]);
+    await this.prisma.auditLog.create({
+      data: {
+        actorId: user.id,
+        actorEmail: user.email,
+        actorRole: user.role,
+        action: 'STAFF_LOGIN_SUCCESS',
+        entityType: 'UserSession',
+        entityId: tokens.sessionId,
+        metadata: {
+          portalScope: PortalScope.ADMIN_PORTAL,
+          ipAddress: meta?.ipAddress ?? null,
+        },
+      },
+    });
+    return {
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        role: user.role,
+        status: user.status,
+        department: user.staffProfile?.department ?? null,
+        permissions,
+        portalScope: PortalScope.ADMIN_PORTAL,
+      },
+    };
   }
-
+  // ─── SHARED REFRESH TOKEN ROTATION + REUSE DETECTION ───
+  async refreshTokensFromCookie(
+    refreshToken: string,
+    expectedScope?: PortalScope,
+    meta?: { ipAddress?: string; userAgent?: string },
+  ) {
+    let payload: JwtRefreshPayload;
+    try {
+      payload = await this.jwtService.verifyAsync<JwtRefreshPayload>(
+        refreshToken,
+        {
+          secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
+        },
+      );
+    } catch {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+    const tokenHash = this.sha256(refreshToken);
+    const session = await this.prisma.userSession.findUnique({
+      where: { tokenHash },
+      include: { user: true },
+    });
+    if (
+      !session ||
+      session.userId !== payload.sub ||
+      session.id !== payload.sessionId ||
+      session.tokenFamily !== payload.tokenFamily
+    ) {
+      throw new UnauthorizedException('Refresh session not found');
+    }
+    // REUSE DETECTION: A previously rotated/revoked refresh token was replayed!
+    if (session.revokedAt !== null) {
+      await this.prisma.userSession.updateMany({
+        where: { tokenFamily: session.tokenFamily, revokedAt: null },
+        data: {
+          revokedAt: new Date(),
+          revokedReason: 'REFRESH_TOKEN_REUSE_DETECTED',
+        },
+      });
+      await this.accessRevocationService.revokeUserAccess(
+        session.userId,
+        session.userId,
+        'Refresh token reuse detected — all sessions revoked',
+        { auditAction: 'REFRESH_TOKEN_REUSE_DETECTED' },
+      );
+      throw new UnauthorizedException(
+        'Security alert: Session token reuse detected. Please sign in again.',
+      );
+    }
+    if (session.expiresAt < new Date()) {
+      throw new UnauthorizedException('Refresh session expired');
+    }
+    if (expectedScope && session.portalScope !== expectedScope) {
+      throw new ForbiddenException('Refresh token scope mismatch');
+    }
+    const user = session.user;
+    if (user.status !== AccountStatus.ACTIVE || user.isSuspended) {
+      throw new ForbiddenException('Account is suspended or deactivated');
+    }
+    if (
+      session.portalScope === PortalScope.ADMIN_PORTAL &&
+      !STAFF_ROLES.includes(user.role)
+    ) {
+      throw new ForbiddenException('Staff privileges revoked');
+    }
+    // Rotate: mark old session rotated & issue new session in the SAME tokenFamily
+    await this.prisma.userSession.update({
+      where: { id: session.id },
+      data: {
+        revokedAt: new Date(),
+        revokedReason: 'TOKEN_ROTATED',
+        lastUsedAt: new Date(),
+      },
+    });
+    return this.issueSessionTokens(
+      user,
+      session.portalScope,
+      meta,
+      session.tokenFamily,
+    );
+  }
+  // ─── SHARED LOGOUT (REVOKES CURRENT SESSION IMMEDIATELY) ─
   async logoutByRefreshToken(refreshToken: string) {
     try {
-
-      const payload = await this.jwtService.verifyAsync(refreshToken, {
-
-        secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
-
+      const tokenHash = this.sha256(refreshToken);
+      const session = await this.prisma.userSession.findUnique({
+        where: { tokenHash },
+        select: { id: true, userId: true },
       });
-
-      await this.logout(payload.sub);
-
+      if (session) {
+        await this.accessRevocationService.revokeSingleSession(
+          session.userId,
+          session.id,
+          session.userId,
+          'USER_LOGOUT',
+        );
+      }
     } catch {
-      // Token might already be invalid, proceed quietly
+      // Proceed silently if token is already expired/invalid
     }
   }
-
-  // Verify access token and return user profile
-  async getMeFromToken(token: string) {
-    try {
-      const payload = await this.jwtService.verifyAsync(token, {
-        secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
-      });
-      return this.getMe(payload.sub);
-    } catch {
-      throw new UnauthorizedException('Invalid or expired access token');
-    }
-  }
-
-  // ─── LOGOUT ────────────────────────────────────────────
-  async logout(userId: string) {
-    // Set refreshToken to null — this invalidates all refresh tokens for this user
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { refreshToken: null },
-    });
-  }
-
-  // ─── GET CURRENT USER PROFILE ──────────────────────────
-  async getMe(userId: string) {
+  // ─── SHARED /auth/me PROFILE WITH RESOLVED PERMISSIONS ─
+  async getMeFromAuthContext(userId: string, portalScope: PortalScope) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -426,50 +615,41 @@ export class AuthService {
         firstName: true,
         lastName: true,
         role: true,
+        status: true,
+        lastLoginAt: true,
         createdAt: true,
-        // Never return password or refreshToken!
+        staffProfile: {
+          select: {
+            id: true,
+            department: true,
+            jobTitle: true,
+            isActive: true,
+          },
+        },
       },
     });
-
-    if (!user) {
-      throw new UnauthorizedException('User not found');
-    }
-
-    return user;
+    if (!user) throw new UnauthorizedException('User not found');
+    const permissions = await this.permissionsService.resolveUserPermissions(
+      user.id,
+      user.role,
+    );
+    return {
+      id: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      role: user.role,
+      status: user.status,
+      department: user.staffProfile?.department ?? null,
+      jobTitle: user.staffProfile?.jobTitle ?? null,
+      permissions,
+      portalScope,
+      lastLoginAt: user.lastLoginAt,
+      createdAt: user.createdAt,
+    };
   }
 
-  // ─── HELPER: Generate Access + Refresh Tokens ──────────
-  private async generateTokens(userId: string, email: string, role: string) {
-    const payload = { sub: userId, email, role };
-
-    const [accessToken, refreshToken] = await Promise.all([
-      // Access token: short-lived (15 minutes)
-      this.jwtService.signAsync(payload, {
-        secret: this.configService.get<string>('JWT_ACCESS_SECRET'),
-        expiresIn: (this.configService.get<string>('JWT_ACCESS_EXPIRES_IN') || '15m') as any,
-      }),
-      // Refresh token: long-lived (7 days)
-      this.jwtService.signAsync(payload, {
-        secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
-        expiresIn: (this.configService.get<string>('JWT_REFRESH_EXPIRES_IN') || '7d') as any,
-      }),
-    ]);
-
-    return { accessToken, refreshToken };
-  }
-
-  // ─── HELPER: Hash and store refresh token in DB ────────
-  private async updateRefreshToken(userId: string, refreshToken: string) {
-    // Hash the refresh token before storing (so even DB leaks don't expose it)
-    const hashedToken = await bcrypt.hash(refreshToken, 12);
-
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { refreshToken: hashedToken },
-    });
-  }
-
-    // ─── GOOGLE SIGN-IN / ACCOUNT LINKING ──────────────────
+  // ─── GOOGLE SIGN-IN / ACCOUNT LINKING ──────────────────
   async googleLogin(dto: GoogleAuthDto) {
     if (!this.googleClientId) {
       throw new InternalServerErrorException(
@@ -481,14 +661,16 @@ export class AuthService {
       throw new BadRequestException('Google credential is required.');
     }
 
-    let payload: {
-      sub?: string;
-      email?: string;
-      email_verified?: boolean;
-      name?: string;
-      given_name?: string;
-      family_name?: string;
-    } | undefined;
+    let payload:
+      | {
+          sub?: string;
+          email?: string;
+          email_verified?: boolean;
+          name?: string;
+          given_name?: string;
+          family_name?: string;
+        }
+      | undefined;
 
     if (dto.idToken) {
       try {
@@ -498,20 +680,27 @@ export class AuthService {
         });
         payload = ticket.getPayload();
       } catch {
-        throw new UnauthorizedException('Invalid or expired Google credential.');
+        throw new UnauthorizedException(
+          'Invalid or expired Google credential.',
+        );
       }
     } else if (dto.accessToken) {
       try {
         // 1. Verify token audience matches our GOOGLE_CLIENT_ID (prevents confused-deputy replay)
-        const tokenInfoRes = await fetch('https://oauth2.googleapis.com/tokeninfo', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({ access_token: dto.accessToken }),
-          signal: AbortSignal.timeout(5000),
-        });
+        const tokenInfoRes = await fetch(
+          'https://oauth2.googleapis.com/tokeninfo',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ access_token: dto.accessToken }),
+            signal: AbortSignal.timeout(5000),
+          },
+        );
 
         if (!tokenInfoRes.ok) {
-          throw new UnauthorizedException('Invalid or expired Google credential.');
+          throw new UnauthorizedException(
+            'Invalid or expired Google credential.',
+          );
         }
 
         const tokenInfo = (await tokenInfoRes.json()) as { aud?: string };
@@ -520,24 +709,33 @@ export class AuthService {
         }
 
         // 2. Fetch verified user profile
-        const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-          headers: { Authorization: `Bearer ${dto.accessToken}` },
-          signal: AbortSignal.timeout(5000),
-        });
+        const userInfoRes = await fetch(
+          'https://www.googleapis.com/oauth2/v3/userinfo',
+          {
+            headers: { Authorization: `Bearer ${dto.accessToken}` },
+            signal: AbortSignal.timeout(5000),
+          },
+        );
 
         if (!userInfoRes.ok) {
-          throw new UnauthorizedException('Invalid or expired Google credential.');
+          throw new UnauthorizedException(
+            'Invalid or expired Google credential.',
+          );
         }
 
         payload = (await userInfoRes.json()) as typeof payload;
       } catch (err) {
         if (err instanceof UnauthorizedException) throw err;
-        throw new UnauthorizedException('Invalid or expired Google credential.');
+        throw new UnauthorizedException(
+          'Invalid or expired Google credential.',
+        );
       }
     }
 
     if (!payload || !payload.sub || !payload.email) {
-      throw new UnauthorizedException('Unable to read verified Google account details.');
+      throw new UnauthorizedException(
+        'Unable to read verified Google account details.',
+      );
     }
 
     if (payload.email_verified !== true) {
@@ -620,13 +818,10 @@ export class AuthService {
       });
     });
 
-    const tokens = await this.generateTokens(user.id, user.email, user.role);
-    await this.updateRefreshToken(user.id, tokens.refreshToken);
-
-    return tokens;
+    return this.issueSessionTokens(user, PortalScope.CUSTOMER_PORTAL);
   }
 
-    // ─── FORGOT PASSWORD STEP 1: SEND RESET OTP ────────────
+  // ─── FORGOT PASSWORD STEP 1: SEND RESET OTP ────────────
   async sendPasswordResetOtp(dto: SendOtpDto) {
     const email = dto.email.trim().toLowerCase();
     const now = new Date();
@@ -639,7 +834,9 @@ export class AuthService {
     if (existingReset) {
       const elapsedMs = now.getTime() - existingReset.lastSentAt.getTime();
       if (elapsedMs < RESEND_COOLDOWN_MS) {
-        const retryAfterSeconds = Math.ceil((RESEND_COOLDOWN_MS - elapsedMs) / 1000);
+        const retryAfterSeconds = Math.ceil(
+          (RESEND_COOLDOWN_MS - elapsedMs) / 1000,
+        );
         throw new HttpException(
           `Please wait ${retryAfterSeconds} seconds before requesting a new code.`,
           HttpStatus.TOO_MANY_REQUESTS,
@@ -764,7 +961,9 @@ export class AuthService {
 
     // Generate single-use 256-bit reset proof token (valid for 15 minutes)
     const resetProofToken = crypto.randomBytes(32).toString('hex');
-    const proofTokenHash = this.sha256(`${email}:pwd-reset-proof:${resetProofToken}`);
+    const proofTokenHash = this.sha256(
+      `${email}:pwd-reset-proof:${resetProofToken}`,
+    );
     const proofExpiresAt = new Date(Date.now() + PROOF_TOKEN_EXPIRY_MS);
 
     // Clear otpHash so the same OTP cannot be replayed
@@ -792,7 +991,7 @@ export class AuthService {
 
     const hashedPassword = await bcrypt.hash(dto.newPassword, 12);
 
-    await this.prisma.$transaction(async (tx) => {
+    const resetUserId = await this.prisma.$transaction(async (tx) => {
       const record = await tx.passwordReset.findUnique({
         where: { email },
       });
@@ -809,7 +1008,6 @@ export class AuthService {
         );
       }
 
-      // Atomically consume the reset record (blocks concurrent replay attacks)
       const deleted = await tx.passwordReset.deleteMany({
         where: {
           id: record.id,
@@ -834,7 +1032,6 @@ export class AuthService {
         );
       }
 
-      // Update password AND revoke any active refresh token/session
       await tx.user.update({
         where: { id: user.id },
         data: {
@@ -842,10 +1039,20 @@ export class AuthService {
           refreshToken: null,
         },
       });
+
+      return user.id;
     });
 
+    await this.accessRevocationService.revokeUserAccess(
+      resetUserId,
+      resetUserId,
+      'Password reset completed',
+      { auditAction: 'PASSWORD_RESET_REVOCATION' },
+    );
+
     return {
-      message: 'Your password has been reset successfully. Please sign in with your new password.',
+      message:
+        'Your password has been reset successfully. Please sign in with your new password.',
     };
   }
 }

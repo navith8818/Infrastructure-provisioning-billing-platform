@@ -21,6 +21,17 @@ enum Role {
   CUSTOMER
 }
 
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+  PENDING_VERIFICATION
+}
+enum PortalScope {
+  CUSTOMER_PORTAL
+  ADMIN_PORTAL
+}
+
 enum ServiceStatus {
   PENDING
   ACTIVE
@@ -45,22 +56,112 @@ enum PaymentStatus {
 }
 
 model User {
+  id                String           @id @default(uuid())
+  email             String           @unique
+  password          String?          // Nullable for Google-only accounts
+  googleId          String?          @unique
+  firstName         String
+  lastName          String
+  role              Role             @default(CUSTOMER)
+  status            AccountStatus    @default(ACTIVE)
+  isSuspended       Boolean          @default(false) // Preserved & kept in sync with status
+  tokenVersion      Int              @default(1)
+  authInvalidatedAt DateTime?
+  lastLoginAt       DateTime?
+  emailVerifiedAt   DateTime?
+  refreshToken      String?          // Preserved legacy column (sessions now tracked in UserSession)
+
+  // Unified Auth, RBAC & Profile Relations
+  staffProfile      StaffProfile?    @relation("StaffUser")
+  createdStaff      StaffProfile[]   @relation("StaffCreator")
+  sessions          UserSession[]
+  userPermissions   UserPermission[]
+
+  // Existing Domain Relations
+  services          HostingService[]
+  invoices          Invoice[]
+  orders            Order[]
+  tickets           SupportTicket[]
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@index([role, status])
+}
+
+model StaffProfile {
+  id            String    @id @default(uuid())
+  userId        String    @unique
+  user          User      @relation("StaffUser", fields: [userId], references: [id], onDelete: Cascade)
+  department    String?
+  jobTitle      String?
+  isActive      Boolean   @default(true)
+  deactivatedAt DateTime?
+  createdById   String?
+  createdBy     User?     @relation("StaffCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([department])
+  @@index([isActive])
+}
+
+model Permission {
   id              String           @id @default(uuid())
-  email           String           @unique
-  password        String?          // Nullable for Google-only accounts
-  googleId        String?          @unique
-  firstName       String
-  lastName        String
-  role            Role             @default(CUSTOMER)
-  isSuspended     Boolean          @default(false)
-  emailVerifiedAt DateTime?
-  refreshToken    String?          // Hashed refresh token (null = logged out)
-  services        HostingService[]
-  invoices        Invoice[]
-  orders          Order[]
-  tickets         SupportTicket[]
+  key             String           @unique // e.g. "customers.read", "invoices.refund", "servers.manage"
+  module          String           // e.g. "customers", "billing", "servers", "staff", "tickets"
+  description     String
+  rolePermissions RolePermission[]
+  userPermissions UserPermission[]
   createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+
+  @@index([module])
+}
+
+model RolePermission {
+  id           String     @id @default(uuid())
+  role         Role
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@unique([role, permissionId])
+  @@index([role])
+}
+
+model UserPermission {
+  id           String     @id @default(uuid())
+  userId       String
+  permissionId String
+  granted      Boolean    @default(true) // true = explicit grant, false = explicit deny override
+  grantedById  String?
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([userId, permissionId])
+  @@index([userId])
+}
+
+model UserSession {
+  id            String      @id @default(uuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash     String      @unique // SHA-256 hash of refresh token (NEVER plaintext)
+  tokenFamily   String      // UUID shared across a rotation chain for reuse detection
+  portalScope   PortalScope @default(CUSTOMER_PORTAL)
+  ipAddress     String?
+  userAgent     String?
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  revokedById   String?
+  revokedReason String?
+  lastUsedAt    DateTime    @default(now())
+  createdAt     DateTime    @default(now())
+
+  @@index([userId, revokedAt])
+  @@index([tokenFamily])
+  @@index([expiresAt])
 }
 
 model EmailVerification {

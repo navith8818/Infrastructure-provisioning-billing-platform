@@ -1,17 +1,27 @@
 // apps/admin-portal/src/app/(auth)/login/page.tsx
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useAdminAuth } from '@/context/AdminAuthContext';
 import { Shield, Lock, Mail, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
 
-export default function AdminLoginPage() {
+function AdminLoginForm() {
   const { login } = useAdminAuth();
+  const searchParams = useSearchParams();
+  const revokedReason = searchParams.get('reason') === 'revoked';
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  const activeMessage =
+    errorMessage ||
+    (revokedReason
+      ? 'Your session has ended or your access was revoked. Please sign in again.'
+      : '');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,8 +35,12 @@ export default function AdminLoginPage() {
     try {
       setIsLoading(true);
       await login(email, password);
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Authentication failed. Please verify your credentials.');
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Authentication failed. Please verify your credentials.',
+      );
     } finally {
       setIsLoading(false);
     }
@@ -52,10 +66,10 @@ export default function AdminLoginPage() {
 
         {/* Security Login Card */}
         <div className="bg-white border border-gray-200/90 rounded-2xl p-6 sm:p-8 shadow-xs">
-          {errorMessage && (
+          {activeMessage && (
             <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-              <span className="leading-snug">{errorMessage}</span>
+              <span className="leading-snug">{activeMessage}</span>
             </div>
           )}
 
@@ -126,9 +140,16 @@ export default function AdminLoginPage() {
         {/* Security Notice */}
         <div className="mt-6 text-center text-[11px] text-gray-400 space-y-1">
           <p>Restricted platform. Public self-registration is disabled.</p>
-          
         </div>
       </div>
     </div>
+  );
+}
+
+export default function AdminLoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#f4f5f7]" />}>
+      <AdminLoginForm />
+    </Suspense>
   );
 }

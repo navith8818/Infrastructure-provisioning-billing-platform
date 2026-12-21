@@ -1,3 +1,4 @@
+// apps/admin-portal/src/components/layout/AdminSidebar.tsx
 "use client";
 
 import React, { useState } from "react";
@@ -41,81 +42,99 @@ interface NavGroup {
 }
 
 export const AdminSidebar: React.FC = () => {
-  const { user } = useAdminAuth();
+  const { user, hasRole, hasPermission } = useAdminAuth();
   const pathname = usePathname();
   const [isHovered, setIsHovered] = useState(false);
 
-  const currentRole = user?.role || "ADMIN";
-
-  // Role permissions
-  const isSupportOnly = currentRole === "SUPPORT_AGENT";
-  const isBillingOnly = currentRole === "BILLING_STAFF";
+  const currentRole = user?.role || "OPERATIONAL_STAFF";
 
   const navGroups: NavGroup[] = [
     {
       title: "OVERVIEW",
       items: [
-        { label: "Dashboard", to: "/", icon: <LayoutDashboard size={18} /> },
+        {
+          label: "Dashboard",
+          to: "/",
+          icon: <LayoutDashboard size={18} />,
+          hidden: !hasPermission("dashboard.read"),
+        },
       ],
     },
     {
       title: "BUSINESS",
       items: [
-        { label: "Customers", to: "/customers", icon: <Users size={18} /> },
+        {
+          label: "Customers",
+          to: "/customers",
+          icon: <Users size={18} />,
+          hidden: !hasPermission("customers.read"),
+        },
         {
           label: "Packages",
           to: "/packages",
           icon: <Package size={18} />,
-          hidden: isSupportOnly,
+          hidden: !hasPermission("packages.read"),
         },
         {
           label: "Orders",
           to: "/orders",
           icon: <ShoppingCart size={18} />,
           count: 1,
+          hidden: !hasPermission("orders.read"),
         },
-        { label: "Services", to: "/services", icon: <HardDrive size={18} /> },
+        {
+          label: "Services",
+          to: "/services",
+          icon: <HardDrive size={18} />,
+          hidden: !hasPermission("services.read"),
+        },
       ],
     },
     {
       title: "INFRASTRUCTURE",
-      hidden: isBillingOnly,
       items: [
         {
           label: "Servers",
           to: "/servers",
           icon: <Server size={18} />,
-          hidden: isSupportOnly,
+          hidden: !hasPermission("servers.read"),
         },
         {
           label: "Server Groups",
           to: "/server-groups",
           icon: <Layers size={18} />,
-          hidden: isSupportOnly,
+          hidden: !hasPermission("server_groups.read"),
         },
         {
           label: "Provisioning",
           to: "/provisioning",
           icon: <Cpu size={18} />,
           count: 1,
+          hidden: !hasPermission("provisioning.read"),
         },
       ],
     },
     {
       title: "FINANCE",
-      hidden: isSupportOnly,
       items: [
         {
           label: "Invoices",
           to: "/invoices",
           icon: <Receipt size={18} />,
           count: 1,
+          hidden: !hasPermission("invoices.read"),
         },
-        { label: "Payments", to: "/payments", icon: <CreditCard size={18} /> },
+        {
+          label: "Payments",
+          to: "/payments",
+          icon: <CreditCard size={18} />,
+          hidden: !hasPermission("payments.read"),
+        },
         {
           label: "Subscriptions",
           to: "/subscriptions",
           icon: <RefreshCw size={18} />,
+          hidden: !hasPermission("subscriptions.read"),
         },
       ],
     },
@@ -127,11 +146,13 @@ export const AdminSidebar: React.FC = () => {
           to: "/tickets",
           icon: <LifeBuoy size={18} />,
           count: 1,
+          hidden: !hasPermission("tickets.read"),
         },
         {
           label: "Live Chat",
           to: "/live-chat",
           icon: <MessageSquare size={18} />,
+          hidden: !hasPermission("chat.manage"),
         },
         {
           label: "Notifications",
@@ -147,21 +168,35 @@ export const AdminSidebar: React.FC = () => {
           label: "Staff Roles",
           to: "/staff",
           icon: <ShieldCheck size={18} />,
-          hidden: isSupportOnly || isBillingOnly,
+          hidden: !hasRole("ADMIN"),
         },
-        { label: "Reports", to: "/reports", icon: <BarChart3 size={18} /> },
+        {
+          label: "Reports",
+          to: "/reports",
+          icon: <BarChart3 size={18} />,
+          hidden:
+            !hasPermission("reports.operational") &&
+            !hasPermission("reports.support") &&
+            !hasPermission("reports.financial"),
+        },
         {
           label: "Audit Logs",
           to: "/audit-logs",
           icon: <FileClock size={18} />,
-          hidden: isSupportOnly,
+          hidden:
+            !hasPermission("audit.read") && !hasPermission("audit.financial"),
         },
-        { label: "Domains", to: "/domains", icon: <Globe size={18} /> },
+        {
+          label: "Domains",
+          to: "/domains",
+          icon: <Globe size={18} />,
+          hidden: !hasPermission("services.read"),
+        },
         {
           label: "Settings",
           to: "/settings",
           icon: <Settings size={18} />,
-          hidden: isSupportOnly || isBillingOnly,
+          hidden: !hasPermission("settings.manage"),
         },
       ],
     },
@@ -194,7 +229,7 @@ export const AdminSidebar: React.FC = () => {
             </svg>
           </div>
 
-          {/* Title & Badge */}
+          {/* Title & Solid Badge */}
           <div
             className={`transition-all duration-200 min-w-0 ${
               isHovered
@@ -206,7 +241,7 @@ export const AdminSidebar: React.FC = () => {
               <span className="font-bold text-gray-900 text-sm tracking-tight">
                 Server Salad
               </span>
-              <span className="text-[10px] font-bold text-[#e8702a] bg-[#fcf5f1] px-1.5 py-0.2 rounded border border-[#e8702a]/25">
+              <span className="text-[10px] font-bold text-white bg-[#e8702a] px-1.5 py-0.5 rounded">
                 Admin
               </span>
             </div>
@@ -327,8 +362,8 @@ export const AdminSidebar: React.FC = () => {
       {/* Footer Active Operator Status */}
       <div className="p-3 border-t border-gray-100 shrink-0 bg-gray-50/50 overflow-hidden">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200/60 flex items-center justify-center text-emerald-700 shrink-0">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+          <div className="w-9 h-9 rounded-lg bg-emerald-600 flex items-center justify-center text-white shrink-0">
+            <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
           </div>
 
           <div

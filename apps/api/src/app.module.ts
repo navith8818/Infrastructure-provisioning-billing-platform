@@ -6,29 +6,24 @@ import { APP_GUARD } from '@nestjs/core';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { AuthorizationModule } from './authorization/authorization.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { HostingServersModule } from './hosting-servers/hosting-servers.module.js';
-import { HostingModule } from './hosting/hosting.module.js'; // <-- HostingModule එකතු කරන ලදි
+import { HostingModule } from './hosting/hosting.module.js';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-    }),
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60000,
-        limit: 60,
-      },
-    ]),
-    PrismaModule, 
+    ConfigModule.forRoot({ isGlobal: true }),
+    ThrottlerModule.forRoot([{ ttl: 60000, limit: 60 }]),
+    PrismaModule,
+    AuthorizationModule,
     AuthModule,
     CatalogModule,
     AdminModule,
     HostingServersModule,
-    HostingModule, // <-- HostingModule එකතු කරන ලදි
+    HostingModule,
   ],
   controllers: [AppController],
   providers: [
