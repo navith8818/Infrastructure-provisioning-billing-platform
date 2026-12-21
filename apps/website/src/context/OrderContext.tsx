@@ -29,23 +29,41 @@ const DEFAULT_PLAN: HostingProduct = {
   features: [],
 };
 
+const DEFAULT_MIGRATION_DETAILS: OrderState['migrationDetails'] = {
+  sourceUrl: '',
+  cpanelUser: '',
+  notes: '',
+};
+const DEFAULT_ORDER: OrderState = {
+  plan: DEFAULT_PLAN,
+  setupMode: 'new',
+  migrationDetails: DEFAULT_MIGRATION_DETAILS,
+  domains: [],
+  selectedEmailPlan: null,
+  includeAutoBackup: true, // Defaults to true per API_CONTRACT
+};
+
 const OrderContext = createContext<OrderContextType | undefined>(undefined);
 
 export function OrderProvider({ children }: { children: React.ReactNode }) {
-  const [order, setOrder] = useState<OrderState>({
-    plan: DEFAULT_PLAN,
-    setupMode: 'new',
-    migrationDetails: { sourceUrl: '', cpanelUser: '', notes: '' },
-    domains: [],
-    selectedEmailPlan: null,
-    includeAutoBackup: true, // Defaults to true per API_CONTRACT
-  });
-
+  const [order, setOrder] = useState<OrderState>(DEFAULT_ORDER);
   useEffect(() => {
     const saved = localStorage.getItem('server_salad_order');
     if (saved) {
       try {
-        setOrder(JSON.parse(saved));
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object') {
+          setOrder({
+            ...DEFAULT_ORDER,
+            ...parsed,
+            plan: parsed.plan ?? DEFAULT_PLAN,
+            domains: Array.isArray(parsed.domains) ? parsed.domains : [],
+            migrationDetails: {
+              ...DEFAULT_MIGRATION_DETAILS,
+              ...(parsed.migrationDetails ?? {}),
+            },
+          });
+        }
       } catch (err) {
         console.error('Failed to parse cached order state', err);
       }
