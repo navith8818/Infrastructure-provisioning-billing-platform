@@ -36,7 +36,8 @@ const POLL_MS = 15_000; // Poll lightweight in-memory endpoint every 15s
 const AUTO_DISMISS_MS = 10_000;
 
 export const GlobalServerStatusPopup: React.FC = () => {
-  const { user, isLoading } = useAdminAuth();
+  const { user, isLoading, hasPermission } = useAdminAuth();
+  const canReadServers = hasPermission('servers.read');
   const [popups, setPopups] = useState<ServerStatusChangeEvent[]>([]);
   const lastSeenRef = useRef<string>(new Date().toISOString());
   const seenIdsRef = useRef<Set<string>>(new Set());
@@ -46,7 +47,7 @@ export const GlobalServerStatusPopup: React.FC = () => {
   };
 
   useEffect(() => {
-    if (isLoading || !user) return;
+    if (isLoading || !user || !canReadServers) return;
 
     let cancelled = false;
     lastSeenRef.current = new Date().toISOString();
@@ -103,9 +104,9 @@ export const GlobalServerStatusPopup: React.FC = () => {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [user, isLoading]);
+  }, [user, isLoading, canReadServers]);
 
-  if (!user || popups.length === 0) return null;
+  if (!user || !canReadServers || popups.length === 0) return null;
 
   const getTheme = (status: ServerStatusChangeEvent['newStatus']) => {
     switch (status) {
@@ -124,7 +125,7 @@ export const GlobalServerStatusPopup: React.FC = () => {
       case 'MAINTENANCE':
         return {
           wrap: 'bg-amber-50/95 border-amber-300 text-amber-950',
-          badge: 'bg-amber-600 text-white',
+          badge: 'bg-amber-500 text-white',
           icon: <Wrench className="w-5 h-5 text-amber-600 shrink-0" />,
         };
       default:
@@ -161,7 +162,7 @@ export const GlobalServerStatusPopup: React.FC = () => {
                   ({evt.hostname})
                 </span>
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider">
-                  <span className="px-1.5 py-0.5 rounded bg-black/10">
+                  <span className="px-1.5 py-0.5 rounded bg-slate-600 text-white">
                     {evt.previousStatus}
                   </span>
                   <ArrowRight className="w-3 h-3" />

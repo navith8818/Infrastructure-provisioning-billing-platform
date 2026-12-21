@@ -51,7 +51,11 @@ export class HostingServersService {
   }
 
   private normalizeProvider(provider: ProviderType): 'HESTIACP' | 'WHM_CPANEL' {
-    if (provider === ProviderType.WHM || provider === ProviderType.CPANEL || provider === ProviderType.WHM_CPANEL) {
+    if (
+      provider === ProviderType.WHM ||
+      provider === ProviderType.CPANEL ||
+      provider === ProviderType.WHM_CPANEL
+    ) {
       return 'WHM_CPANEL';
     }
     return 'HESTIACP';
@@ -107,32 +111,32 @@ export class HostingServersService {
    * Sanitizes server representation so raw secrets NEVER leave the backend.
    */
   private sanitizeServer(server: any) {
-  const { credential, metrics, ...safeServer } = server;
-  const ns = Array.isArray(safeServer.nameservers) ? safeServer.nameservers : [];
+    const { credential, metrics, ...safeServer } = server;
+    const ns = Array.isArray(safeServer.nameservers) ? safeServer.nameservers : [];
 
-  return {
-    ...safeServer,
-    ...(Array.isArray(metrics)
-      ? {
-          metrics: metrics.map((m: any) => ({
-            ...m,
-            uptimeSeconds:
-              m.uptimeSeconds !== null && m.uptimeSeconds !== undefined
-                ? Number(m.uptimeSeconds)
-                : null,
-          })),
-        }
-      : {}),
-    maxAccounts: safeServer.maxHostingAccounts ?? safeServer.accountsLimit ?? 100,
-    ns1: ns[0] ?? 'ns1.serversalad.com',
-    ns2: ns[1] ?? 'ns2.serversalad.com',
-    hasCredentialsConfigured: Boolean(credential?.apiSecretEncrypted),
-    hasPanelCredentials: Boolean(credential?.apiSecretEncrypted),
-    hasHypervisorCredentials: Boolean(credential?.hypervisorSecretEncrypted),
-    panelKeyPrefix: credential?.panelKeyPrefix ?? null,
-    hypervisorKeyPrefix: credential?.hypervisorKeyPrefix ?? null,
-  };
-}
+    return {
+      ...safeServer,
+      ...(Array.isArray(metrics)
+        ? {
+            metrics: metrics.map((m: any) => ({
+              ...m,
+              uptimeSeconds:
+                m.uptimeSeconds !== null && m.uptimeSeconds !== undefined
+                  ? Number(m.uptimeSeconds)
+                  : null,
+            })),
+          }
+        : {}),
+      maxAccounts: safeServer.maxHostingAccounts ?? safeServer.accountsLimit ?? 100,
+      ns1: ns[0] ?? 'ns1.serversalad.com',
+      ns2: ns[1] ?? 'ns2.serversalad.com',
+      hasCredentialsConfigured: Boolean(credential?.apiSecretEncrypted),
+      hasPanelCredentials: Boolean(credential?.apiSecretEncrypted),
+      hasHypervisorCredentials: Boolean(credential?.hypervisorSecretEncrypted),
+      panelKeyPrefix: credential?.panelKeyPrefix ?? null,
+      hypervisorKeyPrefix: credential?.hypervisorKeyPrefix ?? null,
+    };
+  }
 
   private async recordAuditLog(
     actor: AdminActor,
@@ -369,63 +373,7 @@ export class HostingServersService {
           )
         : undefined;
 
-    const existingNs = Array.isArray(existing.nameservers) ? existing.nameservers : [];
-    const nameservers =
-      dto.ns1 !== undefined || dto.ns2 !== undefined
-        ? [
-            dto.ns1?.trim() || existingNs[0] || 'ns1.serversalad.com',
-            dto.ns2?.trim() || existingNs[1] || 'ns2.serversalad.com',
-          ]
-        : undefined;
-
-    const panelUrl = `https://${safeHost}:${apiPort}`;
-    const apiEndpoint =
-      normalizedProvider === 'HESTIACP'
-        ? `${panelUrl}/api/`
-        : `${panelUrl}/json-api/`;
-
-    await this.prisma.hostingServer.update({
-      where: { id },
-      data: {
-        ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
-        hostname: safeHost,
-        apiPort,
-        panelUrl,
-        apiEndpoint,
-        ...(dto.publicIp !== undefined
-          ? { publicIp: dto.publicIp || null, ipAddress: dto.publicIp || safeHost }
-          : {}),
-        ...(dto.providerType !== undefined
-          ? {
-              providerType:
-                normalizedProvider === 'HESTIACP'
-                  ? ProviderType.HESTIACP
-                  : ProviderType.WHM_CPANEL,
-              serverType: ServerType.SHARED_HOSTING,
-            }
-          : {}),
-        ...(dto.location !== undefined ? { location: dto.location || null } : {}),
-        ...(dto.maxAccounts !== undefined
-          ? { maxHostingAccounts: dto.maxAccounts, accountsLimit: dto.maxAccounts }
-          : {}),
-        ...(dto.defaultPackage !== undefined
-          ? { defaultPackage: dto.defaultPackage || 'default' }
-          : {}),
-        ...(dto.verifySsl !== undefined ? { verifySsl: dto.verifySsl } : {}),
-        ...(dto.allocationEnabled !== undefined
-          ? { allocationEnabled: dto.allocationEnabled }
-          : {}),
-        ...(dto.status !== undefined ? { status: dto.status } : {}),
-        ...(dto.serverGroupId !== undefined
-          ? { serverGroupId: dto.serverGroupId || null }
-          : {}),
-        ...(nameservers ? { nameservers } : {}),
-        ...(dto.hypervisorType !== undefined ? { hypervisorType } : {}),
-        ...(hypervisorMeta !== undefined ? { hypervisorConfig: hypervisorMeta } : {}),
-      },
-    });
-
-    // Edit Mode Secret Preservation: only overwrite an encrypted secret if a new non-empty value was provided
+    // Validate all credential requirements BEFORE performing any database mutation
     const panelAccessKey =
       normalizedProvider === 'HESTIACP' ? dto.accessKey?.trim() : dto.username?.trim();
     const panelSecret =
@@ -462,6 +410,7 @@ export class HostingServersService {
       );
     }
 
+    // Edit Mode Secret Preservation: only overwrite an encrypted secret if a new non-empty value was provided
     const credUpdates: Prisma.HostingServerCredentialUncheckedUpdateInput = {};
     if (panelAccessKey) {
       credUpdates.apiAccessKeyEncrypted = this.cryptoService.encrypt(panelAccessKey);
@@ -488,31 +437,100 @@ export class HostingServersService {
       }
     }
 
-    if (Object.keys(credUpdates).length > 0) {
-      await this.prisma.hostingServerCredential.upsert({
-        where: { hostingServerId: id },
-        create: {
-          hostingServerId: id,
-          apiAccessKeyEncrypted: (credUpdates.apiAccessKeyEncrypted as string) ?? null,
-          apiSecretEncrypted: (credUpdates.apiSecretEncrypted as string) ?? null,
-          panelKeyPrefix: (credUpdates.panelKeyPrefix as string) ?? null,
-          hypervisorAccessKeyEncrypted:
-            (credUpdates.hypervisorAccessKeyEncrypted as string) ?? null,
-          hypervisorSecretEncrypted:
-            (credUpdates.hypervisorSecretEncrypted as string) ?? null,
-          hypervisorKeyPrefix: (credUpdates.hypervisorKeyPrefix as string) ?? null,
-        },
-        update: credUpdates,
-      });
-    }
+    const existingNs = Array.isArray(existing.nameservers) ? existing.nameservers : [];
+    const nameservers =
+      dto.ns1 !== undefined || dto.ns2 !== undefined
+        ? [
+            dto.ns1?.trim() || existingNs[0] || 'ns1.serversalad.com',
+            dto.ns2?.trim() || existingNs[1] || 'ns2.serversalad.com',
+          ]
+        : undefined;
 
-    await this.recordAuditLog(actor, 'SERVER_UPDATED', id, {
-      hostname: safeHost,
-      apiPort,
-      providerType: effectiveProvider,
-      hypervisorType,
-      panelSecretRotated: Boolean(panelSecret),
-      hypervisorSecretRotated: Boolean(hvSecret),
+    const panelUrl = `https://${safeHost}:${apiPort}`;
+    const apiEndpoint =
+      normalizedProvider === 'HESTIACP'
+        ? `${panelUrl}/api/`
+        : `${panelUrl}/json-api/`;
+
+    // Atomic transaction: server config + encrypted credentials + audit log commit together
+    await this.prisma.$transaction(async (tx) => {
+      await tx.hostingServer.update({
+        where: { id },
+        data: {
+          ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+          hostname: safeHost,
+          apiPort,
+          panelUrl,
+          apiEndpoint,
+          ...(dto.publicIp !== undefined
+            ? { publicIp: dto.publicIp || null, ipAddress: dto.publicIp || safeHost }
+            : {}),
+          ...(dto.providerType !== undefined
+            ? {
+                providerType:
+                  normalizedProvider === 'HESTIACP'
+                    ? ProviderType.HESTIACP
+                    : ProviderType.WHM_CPANEL,
+                serverType: ServerType.SHARED_HOSTING,
+              }
+            : {}),
+          ...(dto.location !== undefined ? { location: dto.location || null } : {}),
+          ...(dto.maxAccounts !== undefined
+            ? { maxHostingAccounts: dto.maxAccounts, accountsLimit: dto.maxAccounts }
+            : {}),
+          ...(dto.defaultPackage !== undefined
+            ? { defaultPackage: dto.defaultPackage || 'default' }
+            : {}),
+          ...(dto.verifySsl !== undefined ? { verifySsl: dto.verifySsl } : {}),
+          ...(dto.allocationEnabled !== undefined
+            ? { allocationEnabled: dto.allocationEnabled }
+            : {}),
+          ...(dto.status !== undefined ? { status: dto.status } : {}),
+          ...(dto.serverGroupId !== undefined
+            ? { serverGroupId: dto.serverGroupId || null }
+            : {}),
+          ...(nameservers ? { nameservers } : {}),
+          ...(dto.hypervisorType !== undefined ? { hypervisorType } : {}),
+          ...(hypervisorMeta !== undefined ? { hypervisorConfig: hypervisorMeta } : {}),
+        },
+      });
+
+      if (Object.keys(credUpdates).length > 0) {
+        await tx.hostingServerCredential.upsert({
+          where: { hostingServerId: id },
+          create: {
+            hostingServerId: id,
+            apiAccessKeyEncrypted: (credUpdates.apiAccessKeyEncrypted as string) ?? null,
+            apiSecretEncrypted: (credUpdates.apiSecretEncrypted as string) ?? null,
+            panelKeyPrefix: (credUpdates.panelKeyPrefix as string) ?? null,
+            hypervisorAccessKeyEncrypted:
+              (credUpdates.hypervisorAccessKeyEncrypted as string) ?? null,
+            hypervisorSecretEncrypted:
+              (credUpdates.hypervisorSecretEncrypted as string) ?? null,
+            hypervisorKeyPrefix: (credUpdates.hypervisorKeyPrefix as string) ?? null,
+          },
+          update: credUpdates,
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.sub,
+          actorEmail: actor.email ?? null,
+          actorRole: actor.role ?? null,
+          action: 'SERVER_UPDATED',
+          entityType: 'HostingServer',
+          entityId: id,
+          metadata: {
+            hostname: safeHost,
+            apiPort,
+            providerType: effectiveProvider,
+            hypervisorType,
+            panelSecretRotated: Boolean(panelSecret),
+            hypervisorSecretRotated: Boolean(hvSecret),
+          },
+        },
+      });
     });
 
     return this.getServerById(id);
@@ -550,7 +568,7 @@ export class HostingServersService {
     };
   }
 
-    async removeServer(id: string, actor: AdminActor) {
+  async removeServer(id: string, actor: AdminActor) {
     const server = await this.prisma.hostingServer.findUnique({
       where: { id },
       select: {

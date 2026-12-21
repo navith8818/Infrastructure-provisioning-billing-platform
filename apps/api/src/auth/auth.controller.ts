@@ -133,29 +133,38 @@ export class AuthController {
       req.headers['x-portal-scope'] === PortalScope.ADMIN_PORTAL ||
       req.query?.portal === 'admin';
     const cookieName = isAdminScope ? ADMIN_COOKIE : CUSTOMER_COOKIE;
+    const expectedScope = isAdminScope
+      ? PortalScope.ADMIN_PORTAL
+      : PortalScope.CUSTOMER_PORTAL;
     const refreshToken = req.cookies?.[cookieName];
 
     if (!refreshToken) {
       throw new UnauthorizedException('No refresh token provided');
     }
 
-    const tokens = await this.authService.refreshTokensFromCookie(
-      refreshToken,
-      isAdminScope ? PortalScope.ADMIN_PORTAL : PortalScope.CUSTOMER_PORTAL,
-      { ipAddress: req.ip, userAgent: req.headers['user-agent'] },
-    );
+    try {
+      const tokens = await this.authService.refreshTokensFromCookie(
+        refreshToken,
+        expectedScope,
+        {
+          ipAddress: req.ip,
+          userAgent: req.headers['user-agent'],
+        },
+      );
 
-    res.cookie(cookieName, tokens.refreshToken, cookieOptions());
-    return { accessToken: tokens.accessToken };
+      res.cookie(cookieName, tokens.refreshToken, cookieOptions());
+      return { accessToken: tokens.accessToken };
+    } catch (err) {
+      // Wipe stale/invalid HttpOnly cookie so the browser is never stuck
+      res.clearCookie(cookieName, clearCookieOptions());
+      throw err;
+    }
   }
 
   @Public()
   @HttpCode(HttpStatus.OK)
   @Post('logout')
-  async logout(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ) {
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const isAdminScope =
       req.headers['x-portal-scope'] === PortalScope.ADMIN_PORTAL ||
       req.query?.portal === 'admin';

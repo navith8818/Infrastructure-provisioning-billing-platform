@@ -3,8 +3,7 @@ import type { NextRequest } from 'next/server';
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const hasSession =
-    request.cookies.has('refreshToken') || request.cookies.has('ss_auth');
+  const hasSession = request.cookies.get('ss_auth')?.value === '1';
 
   // 1. If already logged in, redirect away from /login and /register BEFORE HTML is sent
   if (hasSession && (pathname === '/login' || pathname === '/register')) {

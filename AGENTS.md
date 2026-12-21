@@ -7,6 +7,7 @@
 - The user will write and implement all code manually.
 
 ## How to Assist
+- Read code lines before update it. New code should match to existing variables.
 - Read, search, and analyze the codebase to explain architectures, spot bugs, and verify logic.
 - Present all proposed code snippets directly in chat so the user can review and copy them into the files themselves.
 

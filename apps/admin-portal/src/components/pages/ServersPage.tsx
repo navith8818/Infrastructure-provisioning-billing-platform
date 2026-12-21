@@ -46,15 +46,19 @@ function getErrorMessage(err: unknown, fallback: string): string {
 
 export const ServersPage: React.FC = () => {
   const router = useRouter();
-  const { user } = useAdminAuth();
-  const canManage =
-    user?.role === "ADMIN" || user?.role === "OPERATIONAL_STAFF";
+  const { hasRole, hasPermission } = useAdminAuth();
+
+  // Strictly match backend RBAC guards in HostingServersController
+  const canManageServers = hasRole("ADMIN") && hasPermission("servers.manage");
+  const canDeleteServers = hasRole("ADMIN") && hasPermission("servers.delete");
+  const canToggleAllocation = hasPermission("server_groups.manage");
+  const canReadGroups = hasPermission("server_groups.read");
 
   const [servers, setServers] = useState<HostingServerItem[]>([]);
   const [serverGroups, setServerGroups] = useState<ServerGroupOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Form Drawer State (Create & Edit)
+  // Form Modal State (Create & Edit)
   const [formDrawerOpen, setFormDrawerOpen] = useState(false);
   const [formMode, setFormMode] = useState<"create" | "edit">("create");
   const [editingServer, setEditingServer] = useState<HostingServerItem | null>(
@@ -101,7 +105,11 @@ export const ServersPage: React.FC = () => {
       setIsLoading(true);
       const [srvList, groups] = await Promise.all([
         apiFetch<HostingServerItem[]>("/admin/servers"),
-        apiFetch<ServerGroupOption[]>("/admin/servers/groups").catch(() => []),
+        canReadGroups
+          ? apiFetch<ServerGroupOption[]>("/admin/servers/groups").catch(
+              () => [],
+            )
+          : Promise.resolve([]),
       ]);
       setServers(srvList || []);
       setServerGroups(groups || []);
@@ -114,17 +122,20 @@ export const ServersPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [addToast]);
+  }, [addToast, canReadGroups]);
 
   useEffect(() => {
-  const onStatusChanged = () => {
-    void fetchServers();
-  };
-  window.addEventListener('serversalad:server-status-changed', onStatusChanged);
-  return () => {
-    window.removeEventListener('serversalad:server-status-changed', onStatusChanged);
-  };
-}, [fetchServers]);
+    const onStatusChanged = () => {
+      void fetchServers();
+    };
+    window.addEventListener("serversalad:server-status-changed", onStatusChanged);
+    return () => {
+      window.removeEventListener(
+        "serversalad:server-status-changed",
+        onStatusChanged,
+      );
+    };
+  }, [fetchServers]);
 
   useEffect(() => {
     let active = true;
@@ -132,9 +143,11 @@ export const ServersPage: React.FC = () => {
       try {
         const [srvList, groups] = await Promise.all([
           apiFetch<HostingServerItem[]>("/admin/servers"),
-          apiFetch<ServerGroupOption[]>("/admin/servers/groups").catch(
-            () => [],
-          ),
+          canReadGroups
+            ? apiFetch<ServerGroupOption[]>("/admin/servers/groups").catch(
+                () => [],
+              )
+            : Promise.resolve([]),
         ]);
         if (!active) return;
         setServers(srvList || []);
@@ -153,7 +166,7 @@ export const ServersPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [addToast]);
+  }, [addToast, canReadGroups]);
 
   const handleOpenCreate = () => {
     setFormMode("create");
@@ -185,8 +198,8 @@ export const ServersPage: React.FC = () => {
     } catch (err: unknown) {
       addToast(
         "error",
-        "Load Error",
-        getErrorMessage(err, "Failed to load servers"),
+        "Connection Test Failed",
+        getErrorMessage(err, "Unable to test server connection."),
       );
     } finally {
       setTestingServerId(null);
@@ -210,8 +223,8 @@ export const ServersPage: React.FC = () => {
     } catch (err: unknown) {
       addToast(
         "error",
-        "Load Error",
-        getErrorMessage(err, "Failed to load servers"),
+        "Allocation Update Failed",
+        getErrorMessage(err, "Unable to update server allocation."),
       );
     }
   };
@@ -247,12 +260,13 @@ export const ServersPage: React.FC = () => {
       );
       setLiveMetrics(data);
     } catch (err: unknown) {
-      setLiveMetrics(null);
-      addToast(
-        "error",
-        "Load Error",
-        getErrorMessage(err, "Failed to load servers"),
+      const msg = getErrorMessage(
+        err,
+        "Unable to collect live server telemetry.",
       );
+      setLiveMetrics(null);
+      setMetricsError(msg);
+      addToast("error", "Telemetry Error", msg);
     } finally {
       setIsLoadingMetrics(false);
     }
@@ -460,14 +474,16 @@ export const ServersPage: React.FC = () => {
         <div className="flex flex-col items-center gap-1">
           <button
             type="button"
-            disabled={!canManage}
+            disabled={!canToggleAllocation}
             onClick={() =>
               srv.allocationEnabled
                 ? setConfirmToggleNode(srv)
                 : executeToggleAllocation(srv)
             }
             className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors ${
-              canManage ? "cursor-pointer" : "opacity-50 cursor-not-allowed"
+              canToggleAllocation
+                ? "cursor-pointer"
+                : "opacity-50 cursor-not-allowed"
             } ${srv.allocationEnabled ? "bg-emerald-500" : "bg-gray-300"}`}
           >
             <span
@@ -487,13 +503,11 @@ export const ServersPage: React.FC = () => {
       header: "Credentials",
       render: (srv) => (
         <span
-          className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border ${
-            srv.hasCredentialsConfigured
-              ? "text-emerald-700 bg-emerald-50 border-emerald-200"
-              : "text-amber-700 bg-amber-50 border-amber-200"
+          className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md text-white ${
+            srv.hasCredentialsConfigured ? "bg-emerald-600" : "bg-amber-500"
           }`}
         >
-          <ShieldCheck size={12} />
+          <ShieldCheck size={11} />
           {srv.hasCredentialsConfigured ? "Encrypted" : "Missing"}
         </span>
       ),
@@ -504,7 +518,7 @@ export const ServersPage: React.FC = () => {
       className: "text-right",
       render: (srv) => (
         <div className="flex items-center justify-end gap-1.5">
-          {canManage && (
+          {canManageServers && (
             <>
               <AdminButton
                 variant="secondary"
@@ -523,21 +537,22 @@ export const ServersPage: React.FC = () => {
               >
                 Edit
               </AdminButton>
-
-              <AdminButton
-                variant="ghost"
-                size="sm"
-                icon={<Trash2 size={12} />}
-                className="text-gray-400 hover:text-rose-600 hover:bg-rose-50"
-                title="Remove server"
-                onClick={() => {
-                  setRemoveError("");
-                  setServerToRemove(srv);
-                }}
-              >
-                Remove
-              </AdminButton>
             </>
+          )}
+          {canDeleteServers && (
+            <AdminButton
+              variant="ghost"
+              size="sm"
+              icon={<Trash2 size={12} />}
+              className="text-gray-400 hover:text-rose-600 hover:bg-rose-50"
+              title="Remove server"
+              onClick={() => {
+                setRemoveError("");
+                setServerToRemove(srv);
+              }}
+            >
+              Remove
+            </AdminButton>
           )}
           <AdminButton
             variant="ghost"
@@ -590,7 +605,7 @@ export const ServersPage: React.FC = () => {
           >
             Refresh
           </AdminButton>
-          {canManage && (
+          {canManageServers && (
             <AdminButton
               variant="primary"
               size="sm"
@@ -678,7 +693,7 @@ export const ServersPage: React.FC = () => {
         }
       />
 
-      {/* Minimalist 6-Field Add / Edit Server Drawer */}
+      {/* Minimalist 6-Field Add / Edit Server Modal */}
       <ServerFormDrawer
         key={`${formMode}-${editingServer?.id ?? "new"}-${formDrawerOpen ? "open" : "closed"}`}
         isOpen={formDrawerOpen}
@@ -770,7 +785,7 @@ export const ServersPage: React.FC = () => {
                   </div>
                 </div>
 
-                {canManage && (
+                {canManageServers && (
                   <div className="flex items-center gap-2 pt-2 border-t border-gray-100">
                     <AdminButton
                       variant="secondary"

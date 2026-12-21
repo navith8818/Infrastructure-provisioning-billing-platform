@@ -24,16 +24,16 @@ export const AdminBadge: React.FC<AdminBadgeProps> = ({
   const getBadgeColor = (v: BadgeVariant) => {
     switch (v) {
       case 'positive':
-        return 'text-emerald-700 bg-emerald-50 border-emerald-200';
+        return 'bg-emerald-600 text-white';
       case 'negative':
-        return 'text-rose-700 bg-rose-50 border-rose-200';
+        return 'bg-rose-600 text-white';
       case 'warning':
-        return 'text-amber-700 bg-amber-50 border-amber-200';
+        return 'bg-amber-500 text-white';
       case 'primary':
-        return 'text-[#e8702a] bg-orange-50 border-orange-200';
+        return 'bg-[#e8702a] text-white';
       case 'neutral':
       default:
-        return 'text-gray-700 bg-gray-50 border-gray-200';
+        return 'bg-slate-600 text-white';
     }
   };
 
@@ -41,7 +41,7 @@ export const AdminBadge: React.FC<AdminBadgeProps> = ({
 
   return (
     <span
-      className={`inline-flex items-center font-bold tracking-wide uppercase rounded-md border ${getBadgeColor(
+      className={`inline-flex items-center font-bold tracking-wide uppercase rounded-md ${getBadgeColor(
         variant,
       )} ${sizeClass} ${className} select-none`}
     >

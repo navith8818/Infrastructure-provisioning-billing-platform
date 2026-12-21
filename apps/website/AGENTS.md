@@ -15,6 +15,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - The user will write and implement all code manually.
 
 ## 2. How to Assist
+- Read code lines before update it. New code should match to existing variables.
 - Read, search, and analyze the codebase to explain architectures, spot bugs, and verify logic.
 - Present all proposed code snippets directly in chat with full file paths and explanations so the user can review and copy them into the files themselves.
 
