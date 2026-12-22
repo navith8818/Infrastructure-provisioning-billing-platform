@@ -2,6 +2,7 @@
 import { AccountStatus } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsEmail,
   IsEnum,
   IsIn,
   IsInt,
@@ -237,4 +238,63 @@ export class ReactivateCustomerDto {
   @IsString()
   @MaxLength(500)
   note?: string;
+}
+export class CreateCustomerDto {
+  @Transform(trimString)
+  @IsString()
+  @IsNotEmpty({ message: 'First name is required' })
+  @MaxLength(50)
+  firstName!: string;
+
+  @Transform(trimString)
+  @IsString()
+  @IsNotEmpty({ message: 'Last name is required' })
+  @MaxLength(50)
+  lastName!: string;
+
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsEmail({}, { message: 'Please provide a valid email address' })
+  @MaxLength(150)
+  email!: string;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(120)
+  companyName?: string;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(30)
+  @Matches(/^[0-9+\-().\s]*$/, {
+    message: 'Phone number contains invalid characters',
+  })
+  phone?: string;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(150)
+  billingAddressLine1?: string;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(80)
+  billingCity?: string;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(80)
+  billingCountry?: string;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(30)
+  billingPostalCode?: string;
 }

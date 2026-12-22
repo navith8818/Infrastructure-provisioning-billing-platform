@@ -1,6 +1,7 @@
 // apps/api/src/admin/customers/admin-customers.service.ts
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -17,6 +18,7 @@ import { AuthStateCacheService } from '../../authorization/auth-state-cache.serv
 import { AuthService } from '../../auth/auth.service.js';
 import type { AuthContext } from '../../authorization/auth-context.interface.js';
 import {
+  CreateCustomerDto,
   CreateCustomerNoteDto,
   CustomerFilterQueryDto,
   ListCustomersQueryDto,
@@ -133,7 +135,6 @@ export class AdminCustomersService {
           },
         ];
 
-        // Support full name searches like "Alex Johnson"
         const parts = term.split(/\s+/).filter(Boolean);
         if (parts.length >= 2) {
           orConditions.push({
@@ -178,6 +179,78 @@ export class AdminCustomersService {
     if (value === undefined) return undefined;
     const trimmed = value.trim();
     return trimmed.length === 0 ? null : trimmed;
+  }
+
+  // ─── 0. CREATE CUSTOMER (ADMINISTRATIVE REGISTRATION) ───────
+
+  async createCustomer(dto: CreateCustomerDto, actor: AuthContext) {
+    const email = dto.email.trim().toLowerCase();
+
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+
+    if (existingUser) {
+      throw new ConflictException(
+        'An account with this email address already exists.',
+      );
+    }
+
+    const profileData = {
+      companyName: this.normalizeNullableText(dto.companyName) ?? null,
+      phone: this.normalizeNullableText(dto.phone) ?? null,
+      billingAddressLine1:
+        this.normalizeNullableText(dto.billingAddressLine1) ?? null,
+      billingCity: this.normalizeNullableText(dto.billingCity) ?? null,
+      billingCountry: this.normalizeNullableText(dto.billingCountry) ?? null,
+      billingPostalCode:
+        this.normalizeNullableText(dto.billingPostalCode) ?? null,
+    };
+
+    const hasProfileFields = Object.values(profileData).some((v) => v !== null);
+
+    const createdUser = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          email,
+          firstName: dto.firstName.trim(),
+          lastName: dto.lastName.trim(),
+          role: Role.CUSTOMER, // Strictly enforced — never from client input
+          status: AccountStatus.ACTIVE,
+          isSuspended: false,
+          password: null, // Customer sets password securely via reset workflow
+          emailVerifiedAt: null,
+          ...(hasProfileFields
+            ? {
+                customerProfile: {
+                  create: profileData,
+                },
+              }
+            : {}),
+        },
+        select: { id: true },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.userId,
+          actorEmail: actor.email,
+          actorRole: actor.role,
+          action: 'CUSTOMER_CREATED',
+          entityType: 'User',
+          entityId: user.id,
+          metadata: {
+            createdBy: 'ADMIN_PORTAL',
+            hasProfile: hasProfileFields,
+          } as Prisma.InputJsonValue,
+        },
+      });
+
+      return user;
+    });
+
+    return this.getCustomerDetail(createdUser.id);
   }
 
   // ─── 1. LIST, SEARCH & FILTER CUSTOMERS ─────────────────────
@@ -691,7 +764,6 @@ export class AdminCustomersService {
     await this.assertCustomerExists(customerId);
     const { page, limit } = this.normalizePagination(query);
 
-    // Subscription model does not exist in schema.prisma yet — never return fake data
     return {
       items: [],
       total: 0,
@@ -917,9 +989,6 @@ export class AdminCustomersService {
       throw new BadRequestException('Customer login access is already suspended');
     }
 
-    // CRITICAL BUSINESS RULE:
-    // Only revokes customer portal login & active sessions.
-    // NEVER suspends, stops, cancels, or modifies any HostingService or provider account.
     const revocation = await this.accessRevocationService.revokeUserAccess(
       customerId,
       actor.userId,
@@ -999,8 +1068,6 @@ export class AdminCustomersService {
   async initiatePasswordReset(customerId: string, actor: AuthContext) {
     const customer = await this.assertCustomerExists(customerId);
 
-    // Reuses the existing Auth OTP generation, 60s cooldown, and Resend email pipeline.
-    // Never returns or logs raw OTP codes, reset tokens, or temporary passwords.
     const result = await this.authService.sendPasswordResetOtp({
       email: customer.email,
     });

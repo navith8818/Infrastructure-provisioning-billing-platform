@@ -22,6 +22,7 @@ import { CurrentUser } from '../../authorization/decorators/current-user.decorat
 import type { AuthContext } from '../../authorization/auth-context.interface.js';
 import { AdminCustomersService } from './admin-customers.service.js';
 import {
+  CreateCustomerDto,
   CreateCustomerNoteDto,
   CustomerFilterQueryDto,
   ListCustomersQueryDto,
@@ -46,6 +47,16 @@ export class AdminCustomersController {
   @RequirePermissions('customers.read')
   async listCustomers(@Query() query: ListCustomersQueryDto) {
     return this.customersService.listCustomers(query);
+  }
+
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePermissions('customers.update')
+  async createCustomer(
+    @Body() dto: CreateCustomerDto,
+    @CurrentUser() actor: AuthContext,
+  ) {
+    return this.customersService.createCustomer(dto, actor);
   }
 
   // Must remain declared BEFORE :id so "export" is not treated as a UUID
