@@ -11,20 +11,15 @@ import {
   CheckCircle2,
   Copy,
   Edit3,
-  HardDrive,
   KeyRound,
-  LifeBuoy,
   Lock,
   Mail,
-  Receipt,
   ShieldAlert,
-  ShoppingCart,
   Unlock,
   User as UserIcon,
   X,
 } from 'lucide-react';
 import { useAdminAuth } from '@/context/AdminAuthContext';
-import { AdminBadge, type BadgeVariant } from '@/components/ui/AdminBadge';
 import { AdminButton } from '@/components/ui/AdminButton';
 import { AdminMetricCard } from '@/components/ui/AdminMetricCard';
 import { AdminTabs, type TabItem } from '@/components/ui/AdminTabs';
@@ -50,16 +45,24 @@ interface CustomerDetailPageProps {
 
 type DetailTabId = 'overview' | CustomerRelatedTabId;
 
-function getStatusVariant(status: CustomerAccountStatus): BadgeVariant {
+function formatStatusText(status: CustomerAccountStatus): string {
+  return status
+    .toLowerCase()
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+function getStatusTextColor(status: CustomerAccountStatus): string {
   switch (status) {
     case 'ACTIVE':
-      return 'positive';
+      return 'text-emerald-700';
     case 'SUSPENDED':
-      return 'negative';
+      return 'text-rose-700';
     case 'PENDING_VERIFICATION':
-      return 'warning';
+      return 'text-amber-700';
     default:
-      return 'neutral';
+      return 'text-gray-700';
   }
 }
 
@@ -334,17 +337,9 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
             </div>
 
             <div className="space-y-2 min-w-0">
-              <div className="flex flex-wrap items-center gap-3">
-                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">
-                  {customer.fullName || 'Unnamed Customer'}
-                </h1>
-                <AdminBadge
-                  variant={getStatusVariant(customer.registration.status)}
-                  size="md"
-                >
-                  {customer.registration.status.replace(/_/g, ' ')}
-                </AdminBadge>
-              </div>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">
+                {customer.fullName || 'Unnamed Customer'}
+              </h1>
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-600">
                 <div className="flex items-center gap-2">
@@ -352,11 +347,6 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
                   <span className="font-medium text-gray-900">
                     {customer.email}
                   </span>
-                  {customer.emailVerification.verified ? (
-                    <AdminBadge variant="positive">Verified</AdminBadge>
-                  ) : (
-                    <AdminBadge variant="warning">Unverified</AdminBadge>
-                  )}
                 </div>
 
                 <button
@@ -380,9 +370,9 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
             </div>
           </div>
 
-          {/* Permission-Gated Action Controls */}
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {canUpdate && (
+          {/* Top-Right Primary Profile Edit Button */}
+          {canUpdate && (
+            <div className="flex items-center gap-2.5 shrink-0">
               <AdminButton
                 variant="secondary"
                 size="lg"
@@ -391,40 +381,8 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
               >
                 Edit Details
               </AdminButton>
-            )}
-
-            {canUpdate && (
-              <AdminButton
-                variant="secondary"
-                size="lg"
-                icon={<KeyRound className="w-4 h-4" />}
-                onClick={() => setIsResetPwdOpen(true)}
-              >
-                Send Password Reset
-              </AdminButton>
-            )}
-
-            {canSuspend &&
-              (isSuspended ? (
-                <AdminButton
-                  variant="primary"
-                  size="lg"
-                  icon={<Unlock className="w-4 h-4" />}
-                  onClick={() => setIsReactivateOpen(true)}
-                >
-                  Reactivate Account
-                </AdminButton>
-              ) : (
-                <AdminButton
-                  variant="danger"
-                  size="lg"
-                  icon={<Lock className="w-4 h-4" />}
-                  onClick={() => setIsSuspendOpen(true)}
-                >
-                  Suspend Login
-                </AdminButton>
-              ))}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Active Suspension Notice */}
@@ -471,31 +429,27 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
       {/* Tab Content */}
       {activeTab === 'overview' ? (
         <div className="space-y-6">
-          {/* Summary Metrics Strip */}
+          {/* Summary Metrics Strip (Clean without corner icons) */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <AdminMetricCard
               label="Active Services"
               value={`${customer.metrics.activeServices} / ${customer.metrics.totalServices}`}
               subtext="Operational hosting services"
-              icon={<HardDrive className="w-4 h-4 text-[#e8702a]" />}
             />
             <AdminMetricCard
               label="Total Orders"
               value={customer.metrics.totalOrders}
               subtext="Historical customer orders"
-              icon={<ShoppingCart className="w-4 h-4 text-gray-500" />}
             />
             <AdminMetricCard
               label="Total Invoices"
               value={customer.metrics.totalInvoices}
               subtext="Issued billing statements"
-              icon={<Receipt className="w-4 h-4 text-gray-500" />}
             />
             <AdminMetricCard
               label="Open Tickets"
               value={customer.metrics.openTickets}
               subtext={`${customer.metrics.totalTickets} total support tickets`}
-              icon={<LifeBuoy className="w-4 h-4 text-amber-500" />}
             />
           </div>
 
@@ -520,12 +474,11 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
                 <InfoRow
                   label="Account Status"
                   value={
-                    <AdminBadge
-                      variant={getStatusVariant(customer.registration.status)}
-                      size="md"
+                    <span
+                      className={`font-semibold ${getStatusTextColor(customer.registration.status)}`}
                     >
-                      {customer.registration.status.replace(/_/g, ' ')}
-                    </AdminBadge>
+                      {formatStatusText(customer.registration.status)}
+                    </span>
                   }
                 />
                 <InfoRow
@@ -640,6 +593,55 @@ export const CustomerDetailPage: React.FC<CustomerDetailPageProps> = ({
           activeTab={activeTab}
           onNoteAdded={() => setReloadTick((t) => t + 1)}
         />
+      )}
+
+      {/* Bottom Section: Account Security & Access Controls */}
+      {(canUpdate || canSuspend) && (
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-gray-700">
+              Account Security &amp; Access Controls
+            </h2>
+            <p className="text-sm text-gray-500">
+              Manage customer login access or trigger a secure password-reset
+              email. Suspending login never interrupts active hosting services.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {canUpdate && (
+              <AdminButton
+                variant="secondary"
+                size="lg"
+                icon={<KeyRound className="w-4 h-4" />}
+                onClick={() => setIsResetPwdOpen(true)}
+              >
+                Send Password Reset
+              </AdminButton>
+            )}
+
+            {canSuspend &&
+              (isSuspended ? (
+                <AdminButton
+                  variant="primary"
+                  size="lg"
+                  icon={<Unlock className="w-4 h-4" />}
+                  onClick={() => setIsReactivateOpen(true)}
+                >
+                  Reactivate Account
+                </AdminButton>
+              ) : (
+                <AdminButton
+                  variant="danger"
+                  size="lg"
+                  icon={<Lock className="w-4 h-4" />}
+                  onClick={() => setIsSuspendOpen(true)}
+                >
+                  Suspend Login
+                </AdminButton>
+              ))}
+          </div>
+        </div>
       )}
 
       {/* Action Modals */}
