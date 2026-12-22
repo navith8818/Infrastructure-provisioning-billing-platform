@@ -105,6 +105,18 @@ export interface CustomerDetail {
   };
 }
 
+export interface CreateCustomerPayload {
+  firstName: string;
+  lastName: string;
+  email: string;
+  companyName?: string;
+  phone?: string;
+  billingAddressLine1?: string;
+  billingCity?: string;
+  billingCountry?: string;
+  billingPostalCode?: string;
+}
+
 export interface UpdateCustomerPayload {
   firstName?: string;
   lastName?: string;
@@ -263,6 +275,13 @@ export function fetchCustomers(params: ListCustomersParams) {
   return apiFetch<PaginatedResponse<CustomerListItem>>(`/admin/customers${qs}`);
 }
 
+export function createCustomer(payload: CreateCustomerPayload) {
+  return apiFetch<CustomerDetail>('/admin/customers', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export function fetchCustomerDetail(id: string) {
   return apiFetch<CustomerDetail>(`/admin/customers/${encodeURIComponent(id)}`);
 }
@@ -371,9 +390,6 @@ export function triggerCustomerPasswordReset(id: string) {
   });
 }
 
-/**
- * Authenticated CSV export respecting active filters (never sends JWT in URL query params).
- */
 export async function downloadCustomersCsv(
   params: Omit<ListCustomersParams, 'page' | 'limit'>,
 ): Promise<void> {

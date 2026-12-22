@@ -13,14 +13,13 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Download,
   ExternalLink,
   Inbox,
   Lock,
+  Plus,
   RefreshCw,
   Search,
   ShieldCheck,
-  Unlock,
   Users,
   X,
 } from 'lucide-react';
@@ -28,12 +27,8 @@ import { useAdminAuth } from '@/context/AdminAuthContext';
 import { AdminBadge, type BadgeVariant } from '@/components/ui/AdminBadge';
 import { AdminButton } from '@/components/ui/AdminButton';
 import { AdminMetricCard } from '@/components/ui/AdminMetricCard';
+import { AddCustomerModal } from '@/components/customers/AddCustomerModal';
 import {
-  ReactivateCustomerModal,
-  SuspendCustomerModal,
-} from '@/components/customers/CustomerActionModals';
-import {
-  downloadCustomersCsv,
   fetchCustomers,
   type CustomerAccountStatus,
   type CustomerListItem,
@@ -92,8 +87,7 @@ export const CustomersPage: React.FC = () => {
   const { hasPermission } = useAdminAuth();
 
   const canRead = hasPermission('customers.read');
-  const canExport = hasPermission('customers.export');
-  const canSuspend = hasPermission('customers.suspend');
+  const canCreate = hasPermission('customers.update');
 
   // Read filters/sorting/pagination from URL so refresh & back navigation preserve state
   const urlSearch = searchParams.get('search') || '';
@@ -123,15 +117,9 @@ export const CustomersPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
-  // Action feedback & quick modals
+  // Add Customer modal & banner state
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [actionBanner, setActionBanner] = useState<string | null>(null);
-  const [suspendTarget, setSuspendTarget] = useState<CustomerListItem | null>(null);
-  const [reactivateTarget, setReactivateTarget] =
-    useState<CustomerListItem | null>(null);
-
-  // Export state
-  const [isExporting, setIsExporting] = useState(false);
-  const [exportError, setExportError] = useState<string | null>(null);
 
   const updateUrlParams = useCallback(
     (updates: Record<string, string | number | null>) => {
@@ -248,27 +236,6 @@ export const CustomersPage: React.FC = () => {
     });
   };
 
-  const handleExportCsv = async () => {
-    setIsExporting(true);
-    setExportError(null);
-    try {
-      await downloadCustomersCsv({
-        search: urlSearch || undefined,
-        status: statusFilter || undefined,
-        registeredFrom: registeredFrom || undefined,
-        registeredTo: registeredTo || undefined,
-        sortBy,
-        sortOrder,
-      });
-    } catch (err) {
-      setExportError(
-        err instanceof Error ? err.message : 'Failed to export CSV file.',
-      );
-    } finally {
-      setIsExporting(false);
-    }
-  };
-
   const renderSortIcon = (field: CustomerSortField) => {
     if (sortBy !== field) {
       return <ArrowUpDown className="w-3.5 h-3.5 text-gray-400" />;
@@ -280,7 +247,6 @@ export const CustomersPage: React.FC = () => {
     );
   };
 
-  // Summary counts from current result set
   const activeCount = items.filter((c) => c.status === 'ACTIVE').length;
   const verifiedCount = items.filter((c) => c.emailVerified).length;
   const suspendedCount = items.filter(
@@ -315,14 +281,9 @@ export const CustomersPage: React.FC = () => {
             <span>/</span>
             <span className="text-[#e8702a] font-semibold">Customers</span>
           </div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">
-              Customer Directory
-            </h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#fcf5f1] border border-[#e8702a]/25 text-xs font-bold text-[#e8702a] font-mono">
-              {total}
-            </span>
-          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">
+            Customer Directory
+          </h1>
           <p className="text-sm text-gray-600 mt-1">
             Manage customer accounts, billing details, login access, and cross-module records.
           </p>
@@ -343,15 +304,14 @@ export const CustomersPage: React.FC = () => {
             Refresh
           </AdminButton>
 
-          {canExport && (
+          {canCreate && (
             <AdminButton
               variant="primary"
               size="lg"
-              icon={<Download className="w-4 h-4" />}
-              isLoading={isExporting}
-              onClick={handleExportCsv}
+              icon={<Plus className="w-4 h-4" />}
+              onClick={() => setIsAddModalOpen(true)}
             >
-              Export CSV
+              Add Customer
             </AdminButton>
           )}
         </div>
@@ -416,33 +376,11 @@ export const CustomersPage: React.FC = () => {
         </div>
       )}
 
-      {/* Export Error Banner */}
-      {exportError && (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
-        >
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-            <span>{exportError}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setExportError(null)}
-            className="text-rose-600 hover:text-rose-800 cursor-pointer"
-            aria-label="Dismiss export error"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
       {/* Main Card: Filters + Table + Pagination */}
       <div className="bg-white rounded-2xl border border-gray-200 shadow-2xs overflow-hidden">
         {/* Filter & Search Bar */}
         <div className="p-5 sm:p-6 border-b border-gray-100 bg-white">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-            {/* Debounced Search */}
             <div className="md:col-span-5">
               <label
                 htmlFor="customer-search"
@@ -465,7 +403,6 @@ export const CustomersPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Status Filter */}
             <div className="md:col-span-2">
               <label
                 htmlFor="customer-status"
@@ -489,7 +426,6 @@ export const CustomersPage: React.FC = () => {
               </select>
             </div>
 
-            {/* Registered From */}
             <div className="md:col-span-2">
               <label
                 htmlFor="registered-from"
@@ -511,7 +447,6 @@ export const CustomersPage: React.FC = () => {
               />
             </div>
 
-            {/* Registered To */}
             <div className="md:col-span-2">
               <label
                 htmlFor="registered-to"
@@ -533,7 +468,6 @@ export const CustomersPage: React.FC = () => {
               />
             </div>
 
-            {/* Clear Filters */}
             <div className="md:col-span-1 flex justify-end">
               {hasActiveFilters && (
                 <AdminButton
@@ -587,7 +521,7 @@ export const CustomersPage: React.FC = () => {
                     onClick={() => handleSort('email')}
                     className="inline-flex items-center gap-1.5 hover:text-gray-900 cursor-pointer"
                   >
-                    <span>Email &amp; Verification</span>
+                    <span>Email</span>
                     {renderSortIcon('email')}
                   </button>
                 </th>
@@ -630,8 +564,7 @@ export const CustomersPage: React.FC = () => {
                       </div>
                     </td>
                     <td className="py-4 px-6">
-                      <div className="h-4 w-48 bg-gray-200 rounded mb-1.5" />
-                      <div className="h-3 w-20 bg-gray-100 rounded" />
+                      <div className="h-4 w-48 bg-gray-200 rounded" />
                     </td>
                     <td className="py-4 px-6">
                       <div className="h-6 w-24 bg-gray-200 rounded" />
@@ -643,7 +576,7 @@ export const CustomersPage: React.FC = () => {
                       <div className="h-4 w-32 bg-gray-200 rounded" />
                     </td>
                     <td className="py-4 px-6 text-right">
-                      <div className="h-8 w-24 bg-gray-200 rounded ml-auto" />
+                      <div className="h-8 w-20 bg-gray-200 rounded ml-auto" />
                     </td>
                   </tr>
                 ))
@@ -704,21 +637,25 @@ export const CustomersPage: React.FC = () => {
                         </div>
                       </td>
 
-                      {/* Email & Verification */}
+                      {/* Email + Compact Verification Symbol Only */}
                       <td className="py-4 px-6">
-                        <div className="text-gray-900 font-medium">
-                          {customer.email}
-                        </div>
-                        <div className="mt-1">
+                        <div className="inline-flex items-center gap-1.5 text-gray-900 font-medium">
+                          <span>{customer.email}</span>
                           {customer.emailVerified ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              Verified
+                            <span
+                              title="Email verified"
+                              aria-label="Email verified"
+                              className="inline-flex text-emerald-600 shrink-0"
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
-                              <AlertCircle className="w-3.5 h-3.5" />
-                              Unverified
+                            <span
+                              title="Email unverified"
+                              aria-label="Email unverified"
+                              className="inline-flex text-amber-500 shrink-0"
+                            >
+                              <AlertCircle className="w-4 h-4" />
                             </span>
                           )}
                         </div>
@@ -760,45 +697,15 @@ export const CustomersPage: React.FC = () => {
                         </div>
                       </td>
 
-                      {/* Row Actions */}
+                      {/* Row Action: Inspect Only */}
                       <td className="py-4 px-6 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <Link
-                            href={`/customers/${customer.id}`}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-[#fcf5f1] hover:border-[#e8702a]/40 hover:text-[#e8702a] text-xs font-semibold text-gray-700 transition-colors"
-                          >
-                            <span>Inspect</span>
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </Link>
-
-                          {canSuspend && (
-                            <AdminButton
-                              variant={isSuspended ? 'primary' : 'secondary'}
-                              size="md"
-                              onClick={() =>
-                                isSuspended
-                                  ? setReactivateTarget(customer)
-                                  : setSuspendTarget(customer)
-                              }
-                              title={
-                                isSuspended
-                                  ? 'Reactivate customer login'
-                                  : 'Suspend customer login'
-                              }
-                              aria-label={
-                                isSuspended
-                                  ? `Reactivate ${customer.fullName}`
-                                  : `Suspend ${customer.fullName}`
-                              }
-                            >
-                              {isSuspended ? (
-                                <Unlock className="w-3.5 h-3.5" />
-                              ) : (
-                                <Lock className="w-3.5 h-3.5" />
-                              )}
-                            </AdminButton>
-                          )}
-                        </div>
+                        <Link
+                          href={`/customers/${customer.id}`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-[#fcf5f1] hover:border-[#e8702a]/40 hover:text-[#e8702a] text-xs font-semibold text-gray-700 transition-colors"
+                        >
+                          <span>Inspect</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </Link>
                       </td>
                     </tr>
                   );
@@ -854,30 +761,15 @@ export const CustomersPage: React.FC = () => {
         )}
       </div>
 
-      {/* Quick Suspend / Reactivate Modals from Table Row */}
-      {canSuspend && suspendTarget && (
-        <SuspendCustomerModal
-          isOpen
-          onClose={() => setSuspendTarget(null)}
-          customerId={suspendTarget.id}
-          customerName={suspendTarget.fullName || suspendTarget.email}
-          customerEmail={suspendTarget.email}
-          onSuspended={(msg) => {
-            setActionBanner(msg);
-            handleRefresh();
-          }}
-        />
-      )}
-
-      {canSuspend && reactivateTarget && (
-        <ReactivateCustomerModal
-          isOpen
-          onClose={() => setReactivateTarget(null)}
-          customerId={reactivateTarget.id}
-          customerName={reactivateTarget.fullName || reactivateTarget.email}
-          customerEmail={reactivateTarget.email}
-          onReactivated={(msg) => {
-            setActionBanner(msg);
+      {/* Add Customer Modal */}
+      {canCreate && (
+        <AddCustomerModal
+          isOpen={isAddModalOpen}
+          onClose={() => setIsAddModalOpen(false)}
+          onCreated={(created) => {
+            setActionBanner(
+              `Customer "${created.fullName}" (${created.email}) was registered successfully.`,
+            );
             handleRefresh();
           }}
         />
