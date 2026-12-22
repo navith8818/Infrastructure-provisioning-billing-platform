@@ -68,6 +68,13 @@ export class AccessRevocationService {
                   nextStatus === AccountStatus.DEACTIVATED,
               }
             : {}),
+          ...(options.suspendAccount
+            ? {
+                suspendedAt: now,
+                suspendedReason: reason,
+                suspendedById: actorId,
+              }
+            : {}),
         },
         select: {
           id: true,
@@ -77,7 +84,6 @@ export class AccessRevocationService {
           tokenVersion: true,
         },
       });
-
       if (options.deactivateAccount) {
         await tx.staffProfile.updateMany({
           where: { userId: targetUserId },
