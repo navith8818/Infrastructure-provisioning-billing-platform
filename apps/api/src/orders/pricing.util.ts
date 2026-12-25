@@ -78,16 +78,18 @@ export function calculateAuthoritativeTotals(input: {
       ? monthlyCents * ANNUAL_DISCOUNT_MULTIPLIER
       : monthlyCents;
 
-  const dueForPlanCents = planCycleCents;
-
+  const dueForPlanCents = input.trial ? 0 : planCycleCents;
   items.push({
     key: 'hosting-plan',
     label: input.productName,
-    description: `${input.productTagline} · ${input.billingCycle === 'annual'
-        ? 'Annual billing (2 months free)'
-        : 'Monthly billing'
-      }`,
-    billingInterval: input.billingCycle,
+    description: `${input.productTagline} · ${
+      input.trial
+        ? 'Free trial period'
+        : input.billingCycle === 'annual'
+          ? 'Annual billing (2 months free)'
+          : 'Monthly billing'
+    }`,
+    billingInterval: input.trial ? 'trial' : input.billingCycle,
     amountCents: dueForPlanCents,
     amount: centsToNumber(dueForPlanCents),
     recurringAmountCents: planCycleCents,
