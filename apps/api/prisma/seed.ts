@@ -27,20 +27,11 @@ async function main() {
     console.log(`✅ Default Super Admin seeded: ${adminEmail}`);
   }
 
-  // 2. Seed Shared Web Hosting Product
+  // 2. Keep legacy 'web' product unpublished so Web Hosting shows exactly 3 tiers
   await prisma.hostingProduct.upsert({
     where: { slug: 'web' },
     update: {
-      name: 'Shared Web Hosting',
-      tagline: 'High-Speed cPanel Shared Hosting',
-      type: 'SHARED' as any,
-      priceMonthlyLkr: 458.00,
-      priceRenewalUsd: 2.99,
-      cpu: '2x CPU Performance',
-      storage: '50 GB SSD Cloud storage',
-      domainsAllowed: 5,
-      trial: true,
-      isPopular: false,
+      published: false,
     },
     create: {
       id: 'web',
@@ -48,16 +39,88 @@ async function main() {
       name: 'Shared Web Hosting',
       tagline: 'High-Speed cPanel Shared Hosting',
       type: 'SHARED' as any,
-      priceMonthlyLkr: 458.00,
+      priceMonthlyLkr: 458.0,
       priceRenewalUsd: 2.99,
       cpu: '2x CPU Performance',
       storage: '50 GB SSD Cloud storage',
       domainsAllowed: 5,
       trial: true,
       isPopular: false,
+      published: false,
       features: ['5 Domains', 'cPanel Control Panel', 'Free SSL', 'Daily Backups'],
     },
   });
+
+  // 2b. Seed Pricing Page & Homepage Hosting Products (idempotent)
+  const catalogProducts = [
+        {
+      id: 'vps-pro',
+      slug: 'vps-pro',
+      name: 'VPS Pro',
+      tagline: 'High-capacity dedicated compute for production workloads',
+      type: 'VPS' as any,
+      priceMonthlyLkr: 4950.0,
+      priceRenewalUsd: 24.5,
+      cpu: '6x Dedicated vCPU',
+      storage: '200 GB NVMe Storage',
+      domainsAllowed: 25,
+      trial: false,
+      isPopular: false,
+      features: [
+        'Dedicated IP Address',
+        '6x Dedicated vCPU',
+        '200 GB NVMe Storage',
+        'Unlimited Bandwidth',
+        'Full Root Access',
+        'Advanced cPGuard Security',
+        'Daily Automated Backups',
+      ],
+    },
+    {
+      id: 'vps-enterprise',
+      slug: 'vps-enterprise',
+      name: 'VPS Enterprise',
+      tagline: 'Maximum performance for agencies and high-traffic platforms',
+      type: 'VPS' as any,
+      priceMonthlyLkr: 8950.0,
+      priceRenewalUsd: 44.0,
+      cpu: '8x Dedicated vCPU',
+      storage: '400 GB NVMe Storage',
+      domainsAllowed: 50,
+      trial: false,
+      isPopular: false,
+      features: [
+        'Dedicated IP Address',
+        '8x Dedicated vCPU',
+        '400 GB NVMe Storage',
+        'Unlimited Bandwidth',
+        'Full Root Access',
+        'Priority 24/7 VIP Support',
+        'Daily Offsite Snapshots',
+      ],
+    },
+  ];
+
+  for (const prod of catalogProducts) {
+    await prisma.hostingProduct.upsert({
+      where: { slug: prod.slug },
+      update: {
+        published:true,
+        name: prod.name,
+        tagline: prod.tagline,
+        type: prod.type,
+        priceMonthlyLkr: prod.priceMonthlyLkr,
+        priceRenewalUsd: prod.priceRenewalUsd,
+        cpu: prod.cpu,
+        storage: prod.storage,
+        domainsAllowed: prod.domainsAllowed,
+        trial: prod.trial,
+        isPopular: prod.isPopular,
+        features: prod.features,
+      },
+      create: prod,
+    });
+  }
 
   // 3. Seed Real Hosting Server (London Cluster Node 1)
   let server = await prisma.hostingServer.findFirst({

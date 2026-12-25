@@ -87,8 +87,11 @@ export default function EmailPage() {
       {/* Header */}
       <div>
         <span className="text-xs font-bold uppercase tracking-widest text-[#F57E20]">Step 3: Email</span>
-        <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight mt-2 mb-3">
-          Connect my email
+        <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight mt-2 mb-3 flex flex-wrap items-center gap-3">
+          <span>Connect my email</span>
+          <span className="text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/10 text-white/60 border border-white/10">
+            Optional
+          </span>
         </h2>
         <p className="text-white/60 text-sm leading-relaxed max-w-xl">
           Use Spacemail to create and manage professional email accounts with your domain. Simple, spam-free, and secure.
@@ -98,23 +101,16 @@ export default function EmailPage() {
       {/* Spacemail Pro Card */}
       <div
         onClick={handleTogglePlan}
-        className={`p-7 rounded-3xl border transition-all cursor-pointer relative ${
-          isSelected
+        className={`p-7 rounded-3xl border transition-all cursor-pointer relative ${isSelected
             ? 'bg-[#141418] border-[#F57E20] shadow-lg shadow-[#F57E20]/10'
             : 'bg-[#111115] border-white/5 hover:border-white/15'
-        }`}
+          }`}
       >
         {/* Top Row: Icon + Name + Trial Badge + Applied Status */}
         <div className="flex items-start justify-between mb-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-[#F57E20]/10 border border-[#F57E20]/30 flex items-center justify-center text-[#F57E20]">
               <Mail size={18} />
-            </div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-lg font-bold text-white">{activePlanTemplate.name}</h3>
-              <span className="text-[10px] font-extrabold uppercase tracking-wider bg-[#F57E20]/15 text-[#F57E20] border border-[#F57E20]/30 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                <Sparkles size={11} /> Trial
-              </span>
             </div>
           </div>
 
@@ -159,11 +155,10 @@ export default function EmailPage() {
 
           <button
             type="button"
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-              isSelected
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${isSelected
                 ? 'bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 border border-rose-500/30'
                 : 'bg-[#F57E20] text-white hover:bg-[#E06C12]'
-            }`}
+              }`}
           >
             {isSelected ? 'Remove' : 'Select Plan'}
           </button>

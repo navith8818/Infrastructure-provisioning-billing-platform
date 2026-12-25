@@ -13,8 +13,11 @@ export default function BackupPage() {
             {/* Header */}
             <div>
                 <span className="text-xs font-bold uppercase tracking-widest text-[#F57E20]">Step 4: Protection</span>
-                <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight mt-2 mb-3">
-                    Automated Cloud Backups
+                                <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight mt-2 mb-3 flex flex-wrap items-center gap-3">
+                    <span>Automated Cloud Backups</span>
+                    <span className="text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/10 text-white/60 border border-white/10">
+                        Optional
+                    </span>
                 </h2>
                 <p className="text-white/60 text-sm leading-relaxed max-w-xl">
                     Never risk losing your codebase or MySQL database. Daily snapshot retention stored safely offsite with instant 1-click restore.

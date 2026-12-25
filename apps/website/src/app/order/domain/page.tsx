@@ -13,7 +13,6 @@ export default function DomainPage() {
   const slotsAvailable = allowed - domains.length;
   const [showAddForm, setShowAddForm] = useState(false);
   const [domainInput, setDomainInput] = useState('');
-  const [domainType, setDomainType] = useState<'external' | 'registered'>('external');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -48,7 +47,7 @@ export default function DomainPage() {
       // Validate domain via Backend API Contract: POST /catalog/domains/check
       const res = await apiFetch<DomainCheckResponse>('/catalog/domains/check', {
         method: 'POST',
-        body: JSON.stringify({ domain: clean, type: domainType }),
+        body: JSON.stringify({ domain: clean, type: 'external' }),
       });
 
       const newDomain: DomainItem = {
@@ -109,12 +108,6 @@ export default function DomainPage() {
                   <Globe size={18} />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-base font-bold text-white">{dom.name}</span>
-                    <span className="text-[10px] font-bold uppercase tracking-wider bg-white/10 text-white/70 px-2 py-0.5 rounded-md">
-                      {dom.type === 'external' ? 'External (Free)' : 'New Registration (+LKR 3,850/yr)'}
-                    </span>
-                  </div>
                   <span className="text-xs text-white/40 block mt-0.5">
                     {dom.type === 'external'
                       ? 'Point DNS nameservers to ns1.serversalad.com & ns2.serversalad.com'
@@ -160,41 +153,26 @@ export default function DomainPage() {
             className="p-5 rounded-2xl bg-[#141419] border border-white/15 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-white">Select Domain Type</span>
+              <label
+                htmlFor="website-domain-input"
+                className="text-xs font-bold uppercase tracking-wider text-white"
+              >
+                Website Domain Name
+              </label>
               <button
                 type="button"
                 onClick={() => setShowAddForm(false)}
-                className="text-xs text-white/40 hover:text-white"
+                className="text-xs text-white/40 hover:text-white cursor-pointer"
               >
                 Cancel
               </button>
             </div>
 
-            {/* Type Switcher */}
-            <div className="grid grid-cols-2 gap-2 bg-[#0b0b0e] p-1 rounded-xl">
-              <button
-                type="button"
-                onClick={() => setDomainType('external')}
-                className={`py-2 text-xs font-semibold rounded-lg transition-all ${domainType === 'external' ? 'bg-[#F57E20] text-white' : 'text-white/60 hover:text-white'
-                  }`}
-              >
-                External / Existing (Free)
-              </button>
-              <button
-                type="button"
-                onClick={() => setDomainType('registered')}
-                className={`py-2 text-xs font-semibold rounded-lg transition-all ${domainType === 'registered' ? 'bg-[#F57E20] text-white' : 'text-white/60 hover:text-white'
-                  }`}
-              >
-                Register New (+LKR 3,850/yr)
-              </button>
-            </div>
-
-            {/* Input Box */}
             <div>
               <input
+                id="website-domain-input"
                 type="text"
-                placeholder={domainType === 'external' ? 'e.g. mycompany.com' : 'e.g. brandnewstartup.lk'}
+                placeholder="e.g. mycompany.com"
                 value={domainInput}
                 onChange={(e) => setDomainInput(e.target.value)}
                 className="w-full bg-[#0a0a0d] border border-white/15 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-[#F57E20] transition-colors"
@@ -209,10 +187,10 @@ export default function DomainPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 rounded-xl bg-[#F57E20] hover:bg-[#E06C12] text-white text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+              className="w-full py-3 rounded-xl bg-[#F57E20] hover:bg-[#E06C12] text-white text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
             >
               {isLoading && <Loader2 size={14} className="animate-spin" />}
-              <span>{isLoading ? 'Verifying Domain...' : 'Confirm & Add Domain'}</span>
+              <span>{isLoading ? 'Saving...' : 'Save Website'}</span>
             </button>
           </form>
         )}

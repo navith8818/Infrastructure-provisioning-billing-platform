@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { ProductType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CheckDomainDto, DomainType } from './dto/check-domain.dto.js';
 import dns from 'dns/promises';
@@ -7,9 +8,12 @@ import dns from 'dns/promises';
 export class CatalogService {
   constructor(private prisma: PrismaService) {}
 
-  async getProducts() {
+  async getProducts(type?: ProductType) {
     const products = await this.prisma.hostingProduct.findMany({
-      where: { published: true },
+      where: {
+        published: true,
+        ...(type ? { type } : {}),
+      },
       orderBy: { priceMonthlyLkr: 'asc' },
     });
 

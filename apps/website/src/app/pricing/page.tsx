@@ -1,240 +1,121 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { Check, CheckCircle2, Plus, Minus } from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  CheckCircle2,
+  Loader2,
+  AlertCircle,
+  Plus,
+  Minus,
+} from "lucide-react";
 import { useOrder } from "@/context/OrderContext";
+import { apiFetch } from "@/lib/api";
 import { HostingProduct } from "@/types/order";
 
-/**
- * Catalog tier definitions with both Monthly and Annual pricing
- * strictly adhering to API_CONTRACT.md and OrderContext types.
- */
-const PRICING_TIERS: Record<
-  "starter" | "standard" | "premium",
-  { monthly: HostingProduct; annual: HostingProduct }
-> = {
-  starter: {
-    monthly: {
-      id: "starter",
-      name: "Starter Salad",
-      tagline: "Light appetizer portion with 2-Core power",
-      type: "SHARED",
-      priceMonthlyLkr: 549,
-      priceRenewalUsd: 1.8,
-      cpu: "2 Cores CPU",
-      storage: "1 GB NVMe Storage",
-      domainsAllowed: 1,
-      trial: true,
-      isPopular: false,
-      features: [
-        "1 Hosted Website",
-        "1 GB Pure NVMe Cloud Storage",
-        "20 GB Fast Monthly Bandwidth",
-        "2 Cores Dedicated CPU & 2 GB RAM",
-        "Free SSL, cPGuard & cPanel included",
-      ],
-    },
-    annual: {
-      id: "starter",
-      name: "Starter Salad",
-      tagline: "Light appetizer portion with 2-Core power",
-      type: "SHARED",
-      priceMonthlyLkr: 458,
-      priceRenewalUsd: 1.8,
-      cpu: "2 Cores CPU",
-      storage: "1 GB NVMe Storage",
-      domainsAllowed: 1,
-      trial: true,
-      isPopular: false,
-      features: [
-        "1 Hosted Website",
-        "1 GB Pure NVMe Cloud Storage",
-        "20 GB Fast Monthly Bandwidth",
-        "2 Cores Dedicated CPU & 2 GB RAM",
-        "Free SSL, cPGuard & cPanel included",
-      ],
-    },
-  },
-  standard: {
-    monthly: {
-      id: "standard",
-      name: "Standard Salad",
-      tagline: "Hearty main course with 2-Core power",
-      type: "SHARED",
-      priceMonthlyLkr: 649,
-      priceRenewalUsd: 2.15,
-      cpu: "2 Cores CPU",
-      storage: "9 GB NVMe Storage",
-      domainsAllowed: 3,
-      trial: true,
-      isPopular: true,
-      features: [
-        "3 Hosted Websites",
-        "9 GB Pure NVMe Cloud Storage",
-        "500 GB High-Speed Bandwidth",
-        "∞ Unlimited MySQL Databases & Emails",
-        "LiteSpeed Web Cache + JetBackup Snapshots",
-      ],
-    },
-    annual: {
-      id: "standard",
-      name: "Standard Salad",
-      tagline: "Hearty main course with 2-Core power",
-      type: "SHARED",
-      priceMonthlyLkr: 541,
-      priceRenewalUsd: 2.15,
-      cpu: "2 Cores CPU",
-      storage: "9 GB NVMe Storage",
-      domainsAllowed: 3,
-      trial: true,
-      isPopular: true,
-      features: [
-        "3 Hosted Websites",
-        "9 GB Pure NVMe Cloud Storage",
-        "500 GB High-Speed Bandwidth",
-        "∞ Unlimited MySQL Databases & Emails",
-        "LiteSpeed Web Cache + JetBackup Snapshots",
-      ],
-    },
-  },
-  premium: {
-    monthly: {
-      id: "premium",
-      name: "Premium Salad",
-      tagline: "Generous banquet platter with 2-Core power",
-      type: "SHARED",
-      priceMonthlyLkr: 829,
-      priceRenewalUsd: 2.75,
-      cpu: "2 Cores CPU",
-      storage: "30 GB NVMe Storage",
-      domainsAllowed: 10,
-      trial: true,
-      isPopular: false,
-      features: [
-        "10 Hosted Websites",
-        "30 GB Pure NVMe Cloud Storage",
-        "∞ Unmetered High-Capacity Bandwidth",
-        "5 Passenger (Node.js / Python) Apps",
-        "Priority 24/7 VIP Infrastructure Support",
-      ],
-    },
-    annual: {
-      id: "premium",
-      name: "Premium Salad",
-      tagline: "Generous banquet platter with 2-Core power",
-      type: "SHARED",
-      priceMonthlyLkr: 691,
-      priceRenewalUsd: 2.75,
-      cpu: "2 Cores CPU",
-      storage: "30 GB NVMe Storage",
-      domainsAllowed: 10,
-      trial: true,
-      isPopular: false,
-      features: [
-        "10 Hosted Websites",
-        "30 GB Pure NVMe Cloud Storage",
-        "∞ Unmetered High-Capacity Bandwidth",
-        "5 Passenger (Node.js / Python) Apps",
-        "Priority 24/7 VIP Infrastructure Support",
-      ],
-    },
-  },
-};
+const ANNUAL_MONTHS_CHARGED = 10; // Matches backend pricing.util.ts (2 months free)
 
-export default function PricingPage() {
+const FAQS = [
+  {
+    q: "Can I switch between monthly and annual billing later?",
+    a: "Yes, you can upgrade, downgrade, or switch between billing cycles anytime from your account dashboard with pro-rated billing.",
+  },
+  {
+    q: "How does the 14-day money-back guarantee work?",
+    a: "If you are not completely satisfied with our performance or service within the first 14 days, contact our support team for a full refund—no questions asked.",
+  },
+  {
+    q: "Do you offer free website migrations?",
+    a: "Absolutely! Our migration specialists will seamlessly transfer your cPanel accounts, databases, files, and emails with zero downtime completely free of charge.",
+  },
+  {
+    q: "Where are your data centers located?",
+    a: "Our primary high-speed enterprise NVMe data centers are located in London, UK, connected directly to major global Internet Exchanges with low-latency routing.",
+  },
+  {
+    q: "What payment methods do you accept?",
+    a: "We accept Visa, MasterCard, American Express, PayPal, and local payments via PayHere in Sri Lankan Rupees (LKR).",
+  },
+];
+
+function PricingPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { selectPlan } = useOrder();
+
+  const category: "SHARED" | "VPS" =
+    searchParams.get("type")?.toLowerCase() === "vps" ? "VPS" : "SHARED";
+
   const [billingPeriod, setBillingPeriod] = useState<"monthly" | "annual">("annual");
+  const [plans, setPlans] = useState<HostingProduct[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
-  const handleChoosePlan = (planKey: "starter" | "standard" | "premium") => {
-    const selected = PRICING_TIERS[planKey][billingPeriod];
-    try {
-      selectPlan(selected);
-    } catch {
+  // Fetch published plans from PostgreSQL via GET /catalog/products?type=...
+  useEffect(() => {
+    let active = true;
+
+    async function loadPlans() {
+      setIsLoading(true);
+      setError("");
+
       try {
-        const saved = localStorage.getItem("server_salad_order");
-        const existing = saved ? JSON.parse(saved) : {};
-        localStorage.setItem(
-          "server_salad_order",
-          JSON.stringify({
-            ...existing,
-            plan: selected,
-            domains: [],
-            selectedEmailPlan: null,
-          })
-        );
-      } catch (err) {
-        console.error("Failed to persist order to storage", err);
+        const result = await apiFetch<
+          HostingProduct[] | { success?: boolean; data?: HostingProduct[] }
+        >(`/catalog/products?type=${category}`);
+
+        const list = Array.isArray(result) ? result : result?.data;
+        if (!Array.isArray(list)) {
+          throw new Error("Invalid catalog response from server.");
+        }
+
+        if (active) {
+          setPlans(list.filter((p) => p.type === category).slice(0, 3));
+        }
+      } catch (err: any) {
+        if (active) {
+          setPlans([]);
+          setError(
+            err?.message ||
+            "Unable to load hosting plans right now. Please try again."
+          );
+        }
+      } finally {
+        if (active) setIsLoading(false);
       }
     }
+
+    loadPlans();
+
+    return () => {
+      active = false;
+    };
+  }, [category]);
+
+  const handleCategoryChange = (next: "SHARED" | "VPS") => {
+    if (next === category) return;
+    router.replace(`/pricing?type=${next === "VPS" ? "vps" : "web"}`, {
+      scroll: false,
+    });
+  };
+
+  const handleChoosePlan = (plan: HostingProduct) => {
+    selectPlan(plan, billingPeriod);
     router.push("/order/setup");
   };
 
-  const hostingSpecs = [
-    { name: "Websites", starter: "1", standard: "3", premium: "10" },
-    { name: "NVMe SSD Storage", starter: "1 GB", standard: "9 GB", premium: "30 GB" },
-    { name: "Monthly Bandwidth", starter: "20 GB", standard: "500 GB", premium: "∞ Unmetered" },
-    { name: "MySQL Databases", starter: "2", standard: "∞ Unlimited", premium: "∞ Unlimited" },
-    { name: "Email Accounts", starter: "2", standard: "∞ Unlimited", premium: "∞ Unlimited" },
-    { name: "Sub Domains", starter: "2", standard: "∞ Unlimited", premium: "∞ Unlimited" },
-    { name: "FTP Accounts", starter: "1", standard: "∞ Unlimited", premium: "∞ Unlimited" },
-    { name: "Passenger Applications", starter: "2", standard: "3", premium: "5" },
-    { name: "Parked Domains", starter: "—", standard: "∞ Unlimited", premium: "∞ Unlimited" },
-    { name: "Mailing Lists", starter: "—", standard: "∞ Unlimited", premium: "∞ Unlimited" },
-  ];
-
-  const standardFeatures = [
-    { name: "cPanel Control Panel", starter: "Yes", standard: "Yes", premium: "Yes" },
-    { name: "Tier-4 Data Centre", starter: "London 🇬🇧", standard: "London 🇬🇧", premium: "London 🇬🇧" },
-    { name: "Dedicated CPU Cores", starter: "2 Cores", standard: "2 Cores", premium: "2 Cores" },
-    { name: "Dedicated RAM", starter: "2 GB", standard: "2 GB", premium: "2 GB" },
-    { name: "LiteSpeed Web Cache Manager", starter: true, standard: true, premium: true },
-    { name: "Auto-Renewing Free SSL", starter: true, standard: true, premium: true },
-    { name: "Advanced cPGuard Security & WAF", starter: true, standard: true, premium: true },
-    { name: "JetBackup Cloud Snapshots", starter: true, standard: true, premium: true },
-    { name: "WordPress 1-Click Toolkit", starter: true, standard: true, premium: true },
-    { name: "Softaculous 400+ App Installer", starter: true, standard: true, premium: true },
-    { name: "Python & Node.js Support", starter: true, standard: true, premium: true },
-    { name: "Sitejet & Site.pro Builders", starter: true, standard: true, premium: true },
-    { name: "24/7 Expert Live Chat & Tickets", starter: true, standard: true, premium: true },
-  ];
-
-  const faqs = [
-    {
-      q: "Can I switch between monthly and annual billing later?",
-      a: "Yes, you can upgrade, downgrade, or switch between billing cycles anytime from your account dashboard with pro-rated billing.",
-    },
-    {
-      q: "How does the 14-day money-back guarantee work?",
-      a: "If you are not completely satisfied with our performance or service within the first 14 days, contact our support team for a full refund—no questions asked.",
-    },
-    {
-      q: "Do you offer free website migrations?",
-      a: "Absolutely! Our migration specialists will seamlessly transfer your cPanel accounts, databases, files, and emails with zero downtime completely free of charge.",
-    },
-    {
-      q: "Where are your data centers located?",
-      a: "Our primary high-speed enterprise NVMe data centers are located in London, UK, connected directly to major global Internet Exchanges with low-latency routing.",
-    },
-    {
-      q: "What payment methods do you accept?",
-      a: "We accept Visa, MasterCard, American Express, PayPal, and local payments via PayHere in Sri Lankan Rupees (LKR).",
-    },
-  ];
+  const featuredOrFirstPlan = plans.find((p) => p.isPopular) ?? plans[0] ?? null;
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white tracking-[-0.02em] selection:bg-[#e8702a]/30">
-      {/* Main Content */}
       <main className="pt-36 sm:pt-44 pb-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative z-10">
         {/* Glow Effects */}
         <div className="absolute top-20 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-[#e8702a]/10 rounded-full blur-[140px] pointer-events-none" />
         <div className="absolute top-40 right-10 w-[400px] h-[300px] bg-blue-500/5 rounded-full blur-[120px] pointer-events-none" />
 
-        {/* Hero Title */}
+        {/* Hero Title & Toggles */}
         <div className="text-center max-w-3xl mx-auto mb-14 relative z-10">
-          
           <h1 className="text-4xl sm:text-6xl font-extrabold text-white tracking-tight leading-[1.1] mb-5">
             High-Performance Cloud Hosting with{" "}
             <span className="font-playfair italic font-normal text-[#e8702a]">
@@ -242,416 +123,235 @@ export default function PricingPage() {
             </span>
           </h1>
           <p className="text-base sm:text-lg text-white/60 leading-relaxed max-w-2xl mx-auto">
-            100% genuine licensed cPanel, pure NVMe cloud performance in London, and complimentary 24/7 technical care on every tier.
+            100% genuine licensed software, pure NVMe cloud performance, and
+            complimentary 24/7 technical care on every tier.
           </p>
 
-          {/* Billing Toggle */}
-          <div className="mt-9 inline-flex items-center gap-3.5 bg-[#141417] p-2 px-4 rounded-full border border-white/10 shadow-xl">
-            <span
-              onClick={() => setBillingPeriod("monthly")}
-              className={`text-xs font-semibold cursor-pointer transition-colors ${
-                billingPeriod === "monthly"
-                  ? "text-white"
-                  : "text-white/40 hover:text-white/70"
-              }`}
-            >
-              Monthly
-            </span>
-
-            <button
-              type="button"
-              onClick={() =>
-                setBillingPeriod(billingPeriod === "monthly" ? "annual" : "monthly")
-              }
-              className="relative inline-flex h-6 w-12 shrink-0 cursor-pointer rounded-full p-0.5 transition-colors duration-200 ease-in-out bg-[#e8702a] focus:outline-none"
-              aria-label="Toggle Billing Cycle"
-            >
-              <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${
-                  billingPeriod === "annual" ? "translate-x-6" : "translate-x-0"
-                }`}
-              />
-            </button>
-
+          {/* Toggle Controls */}
+          <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-4">
+            {/* Web Hosting / VPS Hosting Toggle */}
             <div
-              onClick={() => setBillingPeriod("annual")}
-              className="flex items-center gap-2 cursor-pointer"
+              role="group"
+              aria-label="Hosting Category"
+              className="inline-flex items-center gap-3.5 bg-[#141417] p-2 px-4 rounded-full border border-white/10 shadow-xl"
             >
-              <span
-                className={`text-xs font-semibold transition-colors ${
-                  billingPeriod === "annual"
+              <button
+                type="button"
+                onClick={() => handleCategoryChange("SHARED")}
+                className={`text-xs font-semibold cursor-pointer transition-colors ${category === "SHARED"
                     ? "text-white"
                     : "text-white/40 hover:text-white/70"
-                }`}
+                  }`}
               >
-                Annually
-              </span>
-              <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#e8702a] text-white shadow-sm shadow-[#e8702a]/30">
-                2 MONTHS FREE
-              </span>
+                Web Hosting
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  handleCategoryChange(category === "SHARED" ? "VPS" : "SHARED")
+                }
+                className="relative inline-flex h-6 w-12 shrink-0 cursor-pointer rounded-full p-0.5 transition-colors duration-200 ease-in-out bg-[#e8702a] focus:outline-none focus:ring-2 focus:ring-[#e8702a]/60"
+                aria-label="Toggle between Web Hosting and VPS Hosting"
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${category === "VPS" ? "translate-x-6" : "translate-x-0"
+                    }`}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleCategoryChange("VPS")}
+                className={`text-xs font-semibold cursor-pointer transition-colors ${category === "VPS"
+                    ? "text-white"
+                    : "text-white/40 hover:text-white/70"
+                  }`}
+              >
+                VPS Hosting
+              </button>
+            </div>
+
+            {/* Monthly / Annually Toggle */}
+            <div
+              role="group"
+              aria-label="Billing Cycle"
+              className="inline-flex items-center gap-3.5 bg-[#141417] p-2 px-4 rounded-full border border-white/10 shadow-xl"
+            >
+              <button
+                type="button"
+                onClick={() => setBillingPeriod("monthly")}
+                className={`text-xs font-semibold cursor-pointer transition-colors ${billingPeriod === "monthly"
+                    ? "text-white"
+                    : "text-white/40 hover:text-white/70"
+                  }`}
+              >
+                Monthly
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setBillingPeriod(
+                    billingPeriod === "monthly" ? "annual" : "monthly"
+                  )
+                }
+                className="relative inline-flex h-6 w-12 shrink-0 cursor-pointer rounded-full p-0.5 transition-colors duration-200 ease-in-out bg-[#e8702a] focus:outline-none focus:ring-2 focus:ring-[#e8702a]/60"
+                aria-label="Toggle Billing Cycle"
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition duration-200 ease-in-out ${billingPeriod === "annual" ? "translate-x-6" : "translate-x-0"
+                    }`}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setBillingPeriod("annual")}
+                className="flex items-center gap-2 cursor-pointer"
+              >
+                <span
+                  className={`text-xs font-semibold transition-colors ${billingPeriod === "annual"
+                      ? "text-white"
+                      : "text-white/40 hover:text-white/70"
+                    }`}
+                >
+                  Annually
+                </span>
+                <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#e8702a] text-white shadow-sm shadow-[#e8702a]/30">
+                  2 MONTHS FREE
+                </span>
+              </button>
             </div>
           </div>
         </div>
 
-        {/* 3 Tier Pricing Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 max-w-6xl mx-auto mb-20 relative z-10">
-          {/* Plan 1: Starter Salad */}
-          <div className="bg-[#121216] border border-white/10 hover:border-white/20 rounded-[32px] p-8 sm:p-9 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1.5 shadow-2xl group">
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-white/50 bg-white/5 px-3 py-1 rounded-full border border-white/5">
-                  Starter Tier
-                </span>
-              </div>
-              <h3 className="text-2xl font-bold text-white tracking-tight mb-2">
-                Starter Salad
-              </h3>
-              <p className="text-sm text-white/50 min-h-[44px] leading-relaxed">
-                Light appetizer portion with 2-Core power, prepped for personal blogs, testing, and staging.
-              </p>
-
-              {/* Price display */}
-              <div className="mt-6 pb-6 border-b border-white/10">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-4xl sm:text-5xl font-black text-white tracking-tight">
-                    {billingPeriod === "monthly" ? "LKR 549" : "LKR 458"}
-                  </span>
-                  <span className="text-sm text-white/50">/month</span>
-                </div>
-                <p className="text-xs text-white/40 mt-2 font-medium">
-                  {billingPeriod === "monthly"
-                    ? "LKR 6,588 billed annually (switch to save 16%)"
-                    : "billed as LKR 5,490/year (16% Discount)"}
-                </p>
-              </div>
-
-              {/* Quick specs */}
-              <ul className="py-6 space-y-3.5 text-xs text-white/70">
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 size={16} className="text-[#e8702a] flex-shrink-0" />
-                  <span>
-                    <strong>1</strong> Hosted Website
-                  </span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 size={16} className="text-[#e8702a] flex-shrink-0" />
-                  <span>
-                    <strong>1 GB</strong> Pure NVMe Cloud Storage
-                  </span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 size={16} className="text-[#e8702a] flex-shrink-0" />
-                  <span>
-                    <strong>20 GB</strong> Fast Monthly Bandwidth
-                  </span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 size={16} className="text-[#e8702a] flex-shrink-0" />
-                  <span>
-                    <strong>2 Cores</strong> Dedicated CPU &amp; 2 GB RAM
-                  </span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 size={16} className="text-[#e8702a] flex-shrink-0" />
-                  <span>Free SSL, cPGuard &amp; cPanel included</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="pt-4">
-              <button
-                type="button"
-                onClick={() => handleChoosePlan("starter")}
-                className="w-full py-3.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold text-xs tracking-wider uppercase transition-all hover:scale-[1.01] active:scale-95 cursor-pointer"
-              >
-                Order Starter Salad
-              </button>
-              <p className="text-[11px] text-center text-white/40 mt-2.5 font-medium">
-                14-Day Money Back Guarantee
-              </p>
-            </div>
-          </div>
-
-          {/* Plan 2: Standard Salad (Featured) */}
-          <div className="relative bg-gradient-to-b from-[#1a120c] via-[#141215] to-[#121216] border-2 border-[#e8702a] rounded-[32px] p-8 sm:p-9 flex flex-col justify-between shadow-[0_0_50px_rgba(232,112,42,0.18)] transition-all duration-300 hover:-translate-y-2 scale-[1.02] z-20">
-            <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#e8702a] text-white text-[10px] font-black uppercase tracking-widest px-4 py-1 rounded-full shadow-lg shadow-[#e8702a]/30">
-              MOST POPULAR
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#e8702a] bg-[#e8702a]/15 px-3 py-1 rounded-full border border-[#e8702a]/30">
-                  Recommended Tier
-                </span>
-              </div>
-              <h3 className="text-2xl font-bold text-white tracking-tight mb-2">
-                Standard Salad
-              </h3>
-              <p className="text-sm text-white/60 min-h-[44px] leading-relaxed">
-                Hearty main course with 2-Core power, prepped for production sites, business portfolios, and live blogs.
-              </p>
-
-              {/* Price display */}
-              <div className="mt-6 pb-6 border-b border-white/10">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-4xl sm:text-5xl font-black text-[#e8702a] tracking-tight">
-                    {billingPeriod === "monthly" ? "LKR 649" : "LKR 541"}
-                  </span>
-                  <span className="text-sm text-white/50">/month</span>
-                </div>
-                <p className="text-xs text-white/40 mt-2 font-medium">
-                  {billingPeriod === "monthly"
-                    ? "LKR 7,788 billed annually (switch to save 16%)"
-                    : "billed as LKR 6,490/year (16% Discount)"}
-                </p>
-              </div>
-
-              {/* Quick specs */}
-              <ul className="py-6 space-y-3.5 text-xs text-white/80">
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 size={16} className="text-[#e8702a] flex-shrink-0" />
-                  <span>
-                    <strong>3</strong> Hosted Websites
-                  </span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 size={16} className="text-[#e8702a] flex-shrink-0" />
-                  <span>
-                    <strong>9 GB</strong> Pure NVMe Cloud Storage
-                  </span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 size={16} className="text-[#e8702a] flex-shrink-0" />
-                  <span>
-                    <strong>500 GB</strong> High-Speed Bandwidth
-                  </span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 size={16} className="text-[#e8702a] flex-shrink-0" />
-                  <span>
-                    <strong>∞ Unlimited</strong> MySQL Databases &amp; Emails
-                  </span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 size={16} className="text-[#e8702a] flex-shrink-0" />
-                  <span>LiteSpeed Web Cache + JetBackup Snapshots</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="pt-4">
-              <button
-                type="button"
-                onClick={() => handleChoosePlan("standard")}
-                className="w-full py-4 rounded-full bg-[#e8702a] hover:bg-[#d2611f] text-white font-bold text-xs tracking-wider uppercase shadow-lg shadow-[#e8702a]/30 transition-all hover:scale-[1.02] active:scale-95 cursor-pointer"
-              >
-                Order Standard Salad
-              </button>
-              <p className="text-[11px] text-center text-white/50 mt-2.5 font-medium">
-                14-Day Money Back Guarantee
-              </p>
-            </div>
-          </div>
-
-          {/* Plan 3: Premium Salad */}
-          <div className="bg-[#121216] border border-white/10 hover:border-white/20 rounded-[32px] p-8 sm:p-9 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1.5 shadow-2xl group">
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-white/50 bg-white/5 px-3 py-1 rounded-full border border-white/5">
-                  Power Tier
-                </span>
-              </div>
-              <h3 className="text-2xl font-bold text-white tracking-tight mb-2">
-                Premium Salad
-              </h3>
-              <p className="text-sm text-white/50 min-h-[44px] leading-relaxed">
-                Generous banquet platter with 2-Core power, prepped for agencies, client portfolios, and heavy traffic.
-              </p>
-
-              {/* Price display */}
-              <div className="mt-6 pb-6 border-b border-white/10">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-4xl sm:text-5xl font-black text-white tracking-tight">
-                    {billingPeriod === "monthly" ? "LKR 829" : "LKR 691"}
-                  </span>
-                  <span className="text-sm text-white/50">/month</span>
-                </div>
-                <p className="text-xs text-white/40 mt-2 font-medium">
-                  {billingPeriod === "monthly"
-                    ? "LKR 9,948 billed annually (switch to save 16%)"
-                    : "billed as LKR 8,290/year (16% Discount)"}
-                </p>
-              </div>
-
-              {/* Quick specs */}
-              <ul className="py-6 space-y-3.5 text-xs text-white/70">
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 size={16} className="text-[#e8702a] flex-shrink-0" />
-                  <span>
-                    <strong>10</strong> Hosted Websites
-                  </span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 size={16} className="text-[#e8702a] flex-shrink-0" />
-                  <span>
-                    <strong>30 GB</strong> Pure NVMe Cloud Storage
-                  </span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 size={16} className="text-[#e8702a] flex-shrink-0" />
-                  <span>
-                    <strong>∞ Unmetered</strong> High-Capacity Bandwidth
-                  </span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 size={16} className="text-[#e8702a] flex-shrink-0" />
-                  <span>
-                    <strong>5</strong> Passenger (Node.js / Python) Apps
-                  </span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <CheckCircle2 size={16} className="text-[#e8702a] flex-shrink-0" />
-                  <span>Priority 24/7 VIP Infrastructure Support</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="pt-4">
-              <button
-                type="button"
-                onClick={() => handleChoosePlan("premium")}
-                className="w-full py-3.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold text-xs tracking-wider uppercase transition-all hover:scale-[1.01] active:scale-95 cursor-pointer"
-              >
-                Order Premium Salad
-              </button>
-              <p className="text-[11px] text-center text-white/40 mt-2.5 font-medium">
-                14-Day Money Back Guarantee
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Detailed Feature Comparison Table */}
-        <section className="mb-24">
-          <div className="text-center max-w-2xl mx-auto mb-10">
-            <h2 className="text-xs font-bold uppercase tracking-widest text-[#e8702a] mb-2">
-              Side-By-Side Comparison
-            </h2>
-            <h3 className="text-3xl font-extrabold text-white tracking-tight">
-              Compare Every Plan Specification
-            </h3>
-            <p className="text-sm text-white/50 mt-2">
-              Everything transparently listed. Every single plan is powered by 100% genuine licensed software and high-speed UK data centers.
+        {/* Loading State */}
+        {isLoading && (
+          <div className="py-20 flex flex-col items-center justify-center text-center">
+            <Loader2 size={28} className="animate-spin text-[#e8702a] mb-3" />
+            <p className="text-sm text-white/60">
+              Loading {category === "VPS" ? "VPS" : "Web Hosting"} plans...
             </p>
           </div>
+        )}
 
-          <div className="bg-[#111115] rounded-3xl border border-white/10 overflow-hidden shadow-2xl">
-            {/* Table Header Row */}
-            <div className="grid grid-cols-4 bg-[#15151b] border-b border-white/10 p-5 sm:p-6 text-sm font-bold">
-              <div className="text-white/60">Features &amp; Resources</div>
-              <div className="text-center text-white">Starter Salad</div>
-              <div className="text-center text-[#e8702a]">
-                Standard Salad{" "}
-                <span className="hidden sm:inline text-[10px] font-normal uppercase bg-[#e8702a]/20 text-[#e8702a] px-2 py-0.5 rounded-full ml-1">
-                  Popular
-                </span>
-              </div>
-              <div className="text-center text-white">Premium Salad</div>
-            </div>
-
-            {/* Core Specifications */}
-            <div className="bg-white/[0.02] px-6 py-2.5 text-[11px] font-bold uppercase tracking-wider text-[#e8702a] border-b border-white/5">
-              Core Specifications
-            </div>
-            <div className="divide-y divide-white/5 text-xs sm:text-sm">
-              {hostingSpecs.map((row, idx) => (
-                <div
-                  key={idx}
-                  className="grid grid-cols-4 px-6 py-3.5 items-center hover:bg-white/[0.02] transition-colors"
-                >
-                  <span className="font-medium text-white/70">{row.name}</span>
-                  <span className="text-center text-white/90 font-medium">
-                    {row.starter}
-                  </span>
-                  <span className="text-center font-bold text-white bg-[#e8702a]/10 py-1.5 rounded-lg border border-[#e8702a]/20">
-                    {row.standard}
-                  </span>
-                  <span className="text-center text-white/90 font-medium">
-                    {row.premium}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            {/* Included with Every Plan */}
-            <div className="bg-white/[0.02] px-6 py-2.5 text-[11px] font-bold uppercase tracking-wider text-[#e8702a] border-y border-white/5">
-              Included with Every Plan
-            </div>
-            <div className="divide-y divide-white/5 text-xs sm:text-sm">
-              {standardFeatures.map((row, idx) => (
-                <div
-                  key={idx}
-                  className="grid grid-cols-4 px-6 py-3.5 items-center hover:bg-white/[0.02] transition-colors"
-                >
-                  <span className="font-medium text-white/70">{row.name}</span>
-                  <div className="text-center flex items-center justify-center">
-                    {typeof row.starter === "boolean" ? (
-                      <Check className="w-4 h-4 text-emerald-400" />
-                    ) : (
-                      <span className="text-white/90 font-medium">{row.starter}</span>
-                    )}
-                  </div>
-                  <div className="text-center flex items-center justify-center bg-[#e8702a]/10 py-1.5 rounded-lg border border-[#e8702a]/20">
-                    {typeof row.standard === "boolean" ? (
-                      <Check className="w-4 h-4 text-emerald-400" />
-                    ) : (
-                      <span className="text-white font-bold">{row.standard}</span>
-                    )}
-                  </div>
-                  <div className="text-center flex items-center justify-center">
-                    {typeof row.premium === "boolean" ? (
-                      <Check className="w-4 h-4 text-emerald-400" />
-                    ) : (
-                      <span className="text-white/90 font-medium">{row.premium}</span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Bottom Action Footer */}
-            <div className="grid grid-cols-4 p-6 bg-[#15151b] border-t border-white/10 items-center">
-              <div className="text-xs text-white/40 font-medium">Ready to deploy?</div>
-              <div className="px-2">
-                <button
-                  type="button"
-                  onClick={() => handleChoosePlan("starter")}
-                  className="w-full py-2.5 rounded-xl border border-white/20 text-white hover:bg-white/10 text-xs font-bold transition-all cursor-pointer"
-                >
-                  Order Starter
-                </button>
-              </div>
-              <div className="px-2">
-                <button
-                  type="button"
-                  onClick={() => handleChoosePlan("standard")}
-                  className="w-full py-2.5 rounded-xl bg-[#e8702a] hover:bg-[#d2611f] text-white text-xs font-bold transition-all shadow-md shadow-[#e8702a]/20 cursor-pointer"
-                >
-                  Order Standard
-                </button>
-              </div>
-              <div className="px-2">
-                <button
-                  type="button"
-                  onClick={() => handleChoosePlan("premium")}
-                  className="w-full py-2.5 rounded-xl border border-white/20 text-white hover:bg-white/10 text-xs font-bold transition-all cursor-pointer"
-                >
-                  Order Premium
-                </button>
-              </div>
-            </div>
+        {/* Error State */}
+        {!isLoading && error && (
+          <div
+            role="alert"
+            className="max-w-xl mx-auto p-6 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-center space-y-2 mb-16"
+          >
+            <AlertCircle size={24} className="text-rose-400 mx-auto" />
+            <p className="text-sm font-semibold text-rose-200">{error}</p>
           </div>
-        </section>
+        )}
+
+        {/* Empty State */}
+        {!isLoading && !error && plans.length === 0 && (
+          <div className="max-w-xl mx-auto p-8 rounded-2xl bg-[#121216] border border-white/10 text-center mb-16">
+            <p className="text-sm text-white/60">
+              No {category === "VPS" ? "VPS" : "Web Hosting"} plans are currently
+              published.
+            </p>
+          </div>
+        )}
+
+        {/* 3 Dynamic Plan Cards from PostgreSQL */}
+        {!isLoading && !error && plans.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 max-w-6xl mx-auto mb-20 relative z-10">
+            {plans.map((plan) => {
+              const monthly = Number(plan.priceMonthlyLkr);
+              const annualTotal = monthly * ANNUAL_MONTHS_CHARGED;
+              const displayedMonthly =
+                billingPeriod === "annual"
+                  ? Math.round(annualTotal / 12)
+                  : monthly;
+              const isFeatured = Boolean(plan.isPopular);
+
+              return (
+                <div
+                  key={plan.id}
+                  className={`relative rounded-[32px] p-8 sm:p-9 flex flex-col justify-between transition-all duration-300 shadow-2xl ${isFeatured
+                      ? "bg-gradient-to-b from-[#1a120c] via-[#141215] to-[#121216] border-2 border-[#e8702a] shadow-[0_0_50px_rgba(232,112,42,0.18)] md:scale-[1.02] z-20 hover:-translate-y-2"
+                      : "bg-[#121216] border border-white/10 hover:border-white/20 hover:-translate-y-1.5"
+                    }`}
+                >
+                  {isFeatured && (
+                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#e8702a] text-white text-[10px] font-black uppercase tracking-widest px-4 py-1 rounded-full shadow-lg shadow-[#e8702a]/30">
+                      MOST POPULAR
+                    </div>
+                  )}
+
+                  <div>
+                    <div className="flex items-center justify-between mb-4">
+                      <span
+                        className={`text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full border ${isFeatured
+                            ? "text-[#e8702a] bg-[#e8702a]/15 border-[#e8702a]/30"
+                            : "text-white/50 bg-white/5 border-white/5"
+                          }`}
+                      >
+                        {plan.type === "VPS" ? "VPS Tier" : "Web Hosting Tier"}
+                      </span>
+                    </div>
+
+                    <h3 className="text-2xl font-bold text-white tracking-tight mb-2">
+                      {plan.name}
+                    </h3>
+                    <p className="text-sm text-white/55 min-h-[44px] leading-relaxed">
+                      {plan.tagline}
+                    </p>
+
+                    <div className="mt-6 pb-6 border-b border-white/10">
+                      <div className="flex items-baseline gap-1.5">
+                        <span
+                          className={`text-4xl sm:text-5xl font-black tracking-tight ${isFeatured ? "text-[#e8702a]" : "text-white"
+                            }`}
+                        >
+                          LKR {displayedMonthly.toLocaleString()}
+                        </span>
+                        <span className="text-sm text-white/50">/month</span>
+                      </div>
+                      <p className="text-xs text-white/40 mt-2 font-medium">
+                        {billingPeriod === "annual"
+                          ? `billed as LKR ${annualTotal.toLocaleString()}/year (2 months free)`
+                          : `LKR ${annualTotal.toLocaleString()}/year when billed annually`}
+                      </p>
+                    </div>
+
+                    <ul className="py-6 space-y-3.5 text-xs text-white/75">
+                      {plan.features.map((feat, i) => (
+                        <li key={i} className="flex items-center gap-3">
+                          <CheckCircle2
+                            size={16}
+                            className="text-[#e8702a] flex-shrink-0"
+                          />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="pt-4">
+                    <button
+                      type="button"
+                      onClick={() => handleChoosePlan(plan)}
+                      className={`w-full rounded-full font-bold text-xs tracking-wider uppercase transition-all hover:scale-[1.01] active:scale-95 cursor-pointer ${isFeatured
+                          ? "py-4 bg-[#e8702a] hover:bg-[#d2611f] text-white shadow-lg shadow-[#e8702a]/30"
+                          : "py-3.5 bg-white/5 hover:bg-white/10 border border-white/10 text-white"
+                        }`}
+                    >
+                      Order {plan.name}
+                    </button>
+                    <p className="text-[11px] text-center text-white/40 mt-2.5 font-medium">
+                      14-Day Money Back Guarantee
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {/* FAQ Section */}
         <section className="max-w-4xl mx-auto mb-20">
@@ -665,16 +365,15 @@ export default function PricingPage() {
           </div>
 
           <div className="space-y-4">
-            {faqs.map((faq, i) => {
+            {FAQS.map((faq, i) => {
               const isOpen = openFaqIndex === i;
               return (
                 <div
                   key={i}
-                  className={`border rounded-2xl transition-all duration-300 overflow-hidden ${
-                    isOpen
+                  className={`border rounded-2xl transition-all duration-300 overflow-hidden ${isOpen
                       ? "border-[#e8702a]/40 bg-[#161414]"
                       : "border-white/10 bg-[#111114] hover:border-white/20"
-                  }`}
+                    }`}
                 >
                   <button
                     type="button"
@@ -682,26 +381,25 @@ export default function PricingPage() {
                     className="w-full flex items-center justify-between p-5 sm:p-6 text-left cursor-pointer"
                   >
                     <span
-                      className={`font-semibold text-base sm:text-lg transition-colors pr-6 ${
-                        isOpen ? "text-[#e8702a]" : "text-white"
-                      }`}
+                      className={`font-semibold text-base sm:text-lg transition-colors pr-6 ${isOpen ? "text-[#e8702a]" : "text-white"
+                        }`}
                     >
                       {faq.q}
                     </span>
                     <div
-                      className={`flex-shrink-0 ml-4 transition-transform duration-300 ${
-                        isOpen ? "rotate-180 text-[#e8702a]" : "text-white/40"
-                      }`}
+                      className={`flex-shrink-0 ml-4 transition-transform duration-300 ${isOpen ? "rotate-180 text-[#e8702a]" : "text-white/40"
+                        }`}
                     >
                       {isOpen ? <Minus size={18} /> : <Plus size={18} />}
                     </div>
                   </button>
                   <div
-                    className={`px-5 sm:px-6 overflow-hidden transition-all duration-300 ease-in-out ${
-                      isOpen ? "max-h-40 pb-6 opacity-100" : "max-h-0 opacity-0"
-                    }`}
+                    className={`px-5 sm:px-6 overflow-hidden transition-all duration-300 ease-in-out ${isOpen ? "max-h-40 pb-6 opacity-100" : "max-h-0 opacity-0"
+                      }`}
                   >
-                    <p className="text-white/60 leading-relaxed text-sm">{faq.a}</p>
+                    <p className="text-white/60 leading-relaxed text-sm">
+                      {faq.a}
+                    </p>
                   </div>
                 </div>
               );
@@ -716,13 +414,17 @@ export default function PricingPage() {
               Need custom infrastructure for an enterprise project?
             </h3>
             <p className="text-white/90 text-sm sm:text-base leading-relaxed mb-8">
-              From dedicated private clusters to hybrid multi-region CDN routing, speak with our cloud engineers for a tailored configuration.
+              From dedicated private clusters to hybrid multi-region CDN routing,
+              speak with our cloud engineers for a tailored configuration.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <button
                 type="button"
-                onClick={() => handleChoosePlan("standard")}
-                className="w-full sm:w-auto px-8 py-3.5 rounded-full bg-white text-[#e8702a] font-bold text-sm hover:bg-gray-100 transition-all shadow-lg hover:scale-[1.02] active:scale-95 cursor-pointer"
+                disabled={!featuredOrFirstPlan}
+                onClick={() =>
+                  featuredOrFirstPlan && handleChoosePlan(featuredOrFirstPlan)
+                }
+                className="w-full sm:w-auto px-8 py-3.5 rounded-full bg-white text-[#e8702a] font-bold text-sm hover:bg-gray-100 transition-all shadow-lg hover:scale-[1.02] active:scale-95 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 Get Started Today
               </button>
@@ -737,5 +439,19 @@ export default function PricingPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function PricingPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center">
+          <Loader2 size={28} className="animate-spin text-[#e8702a]" />
+        </div>
+      }
+    >
+      <PricingPageContent />
+    </Suspense>
   );
 }

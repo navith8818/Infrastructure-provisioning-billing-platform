@@ -1,4 +1,13 @@
-import { Controller, Get, Post, Body, Param } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { ProductType } from '@prisma/client';
 import { CatalogService } from './catalog.service.js';
 import { CheckDomainDto } from './dto/check-domain.dto.js';
 import { Public } from '../authorization/decorators/public.decorator.js';
@@ -9,8 +18,18 @@ export class CatalogController {
   constructor(private readonly catalogService: CatalogService) {}
 
   @Get('products')
-  async getProducts() {
-    return this.catalogService.getProducts();
+  async getProducts(@Query('type') type?: string) {
+    let productType: ProductType | undefined;
+
+    if (type !== undefined && type !== '') {
+      const normalized = type.trim().toUpperCase();
+      if (normalized !== ProductType.SHARED && normalized !== ProductType.VPS) {
+        throw new BadRequestException('Invalid product type. Use SHARED or VPS.');
+      }
+      productType = normalized as ProductType;
+    }
+
+    return this.catalogService.getProducts(productType);
   }
 
   @Get('products/:slug')

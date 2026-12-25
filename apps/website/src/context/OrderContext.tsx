@@ -1,24 +1,40 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { HostingProduct, OrderState, DomainItem, EmailPlan } from '@/types/order';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import {
+  BillingCycle,
+  HostingProduct,
+  OrderState,
+  DomainItem,
+  EmailPlan,
+} from '@/types/order';
 
 interface OrderContextType {
   order: OrderState;
-  selectPlan: (plan: HostingProduct) => void;
+  isHydrated: boolean;
+  selectPlan: (plan: HostingProduct, billingCycle?: BillingCycle) => void;
+  setBillingCycle: (cycle: BillingCycle) => void;
   setSetupMode: (mode: 'new' | 'migrate') => void;
   setMigrationDetails: (details: Partial<OrderState['migrationDetails']>) => void;
   addDomain: (domain: DomainItem) => void;
   removeDomain: (domainName: string) => void;
   clearDomains: () => void;
   setEmailPlan: (emailPlan: EmailPlan | null) => void;
-  toggleAutoBackup: () => void; // Step 4
+  toggleAutoBackup: () => void;
+  setPromoCode: (promoCode: string) => void;
+  setLastValidatedTotal: (total: number | null) => void;
+  setActiveOrderId: (orderId: string | null) => void;
+  clearCart: () => void;
+  restoreCart: () => void;
+  resetAfterConfirmation: () => void;
 }
+
+const STORAGE_KEY = 'server_salad_order';
 
 const DEFAULT_PLAN: HostingProduct = {
   id: 'web',
-  name: 'Web Hosting',
-  tagline: 'Essential',
+  name: 'Shared Web Hosting',
+  tagline: 'High-Speed cPanel Shared Hosting',
   type: 'SHARED',
   priceMonthlyLkr: 458,
   priceRenewalUsd: 2.99,
@@ -29,109 +45,231 @@ const DEFAULT_PLAN: HostingProduct = {
   features: [],
 };
 
-const DEFAULT_MIGRATION_DETAILS: OrderState['migrationDetails'] = {
-  sourceUrl: '',
-  cpanelUser: '',
-  notes: '',
-};
-const DEFAULT_ORDER: OrderState = {
+const INITIAL_ORDER: OrderState = {
   plan: DEFAULT_PLAN,
+  billingCycle: 'monthly',
   setupMode: 'new',
-  migrationDetails: DEFAULT_MIGRATION_DETAILS,
+  migrationDetails: { sourceUrl: '', cpanelUser: '', notes: '' },
   domains: [],
   selectedEmailPlan: null,
-  includeAutoBackup: true, // Defaults to true per API_CONTRACT
+  includeAutoBackup: true,
+  promoCode: '',
+  cartCleared: false,
+  lastValidatedTotal: null,
+  activeOrderId: null,
 };
 
 const OrderContext = createContext<OrderContextType | undefined>(undefined);
 
 export function OrderProvider({ children }: { children: React.ReactNode }) {
-  const [order, setOrder] = useState<OrderState>(DEFAULT_ORDER);
+  const [order, setOrder] = useState<OrderState>(INITIAL_ORDER);
+  const [isHydrated, setIsHydrated] = useState(false);
+
   useEffect(() => {
-    const saved = localStorage.getItem('server_salad_order');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed === 'object') {
-          setOrder({
-            ...DEFAULT_ORDER,
-            ...parsed,
-            plan: parsed.plan ?? DEFAULT_PLAN,
-            domains: Array.isArray(parsed.domains) ? parsed.domains : [],
-            migrationDetails: {
-              ...DEFAULT_MIGRATION_DETAILS,
-              ...(parsed.migrationDetails ?? {}),
-            },
-          });
-        }
-      } catch (err) {
-        console.error('Failed to parse cached order state', err);
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<OrderState>;
+        setOrder({
+          ...INITIAL_ORDER,
+          ...parsed,
+          plan: parsed.plan ?? DEFAULT_PLAN,
+          billingCycle: parsed.billingCycle === 'annual' ? 'annual' : 'monthly',
+          migrationDetails: {
+            ...INITIAL_ORDER.migrationDetails,
+            ...(parsed.migrationDetails ?? {}),
+          },
+          domains: Array.isArray(parsed.domains) ? parsed.domains : [],
+        });
       }
+    } catch {
+      // Ignore malformed cached cart state
+    } finally {
+      setIsHydrated(true);
     }
   }, []);
 
-  const persist = (updated: OrderState) => {
-    setOrder(updated);
-    localStorage.setItem('server_salad_order', JSON.stringify(updated));
-  };
-
-  const selectPlan = (plan: HostingProduct) => {
-    persist({ ...order, plan, domains: [], selectedEmailPlan: null });
-  };
-
-  const setSetupMode = (setupMode: 'new' | 'migrate') => {
-    persist({ ...order, setupMode });
-  };
-
-  const setMigrationDetails = (details: Partial<OrderState['migrationDetails']>) => {
-    persist({
-      ...order,
-      migrationDetails: { ...order.migrationDetails, ...details },
+  const persist = useCallback((updater: (prev: OrderState) => OrderState) => {
+    setOrder((prev) => {
+      const updated = updater(prev);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return updated;
     });
-  };
+  }, []);
 
-  const addDomain = (domain: DomainItem) => {
-    if (order.domains.some((d) => d.name === domain.name)) return;
-    persist({ ...order, domains: [...order.domains, domain] });
-  };
+  const selectPlan = useCallback(
+    (plan: HostingProduct, billingCycle?: BillingCycle) => {
+      persist((prev) => ({
+        ...prev,
+        plan,
+        billingCycle: billingCycle ?? prev.billingCycle ?? 'monthly',
+        domains: [],
+        selectedEmailPlan: null,
+        cartCleared: false,
+        lastValidatedTotal: null,
+        activeOrderId: null,
+      }));
+    },
+    [persist],
+  );
 
-  const removeDomain = (domainName: string) => {
-    const updatedDomains = order.domains.filter((d) => d.name !== domainName);
-    // If assigned email domain was deleted, reassign or set to null
-    let updatedEmail = order.selectedEmailPlan;
-    if (updatedEmail?.assignedDomain === domainName) {
-      updatedEmail = {
-        ...updatedEmail,
-        assignedDomain: updatedDomains[0]?.name || null,
-      };
-    }
-    persist({
-      ...order,
-      domains: updatedDomains,
-      selectedEmailPlan: updatedEmail,
-    });
-  };
+  const setBillingCycle = useCallback(
+    (billingCycle: BillingCycle) => {
+      persist((prev) => ({
+        ...prev,
+        billingCycle,
+        lastValidatedTotal: null,
+        activeOrderId: null,
+      }));
+    },
+    [persist],
+  );
 
-  const clearDomains = () => {
-    persist({ ...order, domains: [], selectedEmailPlan: null });
-  };
+  const setSetupMode = useCallback(
+    (setupMode: 'new' | 'migrate') => {
+      persist((prev) => ({ ...prev, setupMode, cartCleared: false }));
+    },
+    [persist],
+  );
 
-  const setEmailPlan = (selectedEmailPlan: EmailPlan | null) => {
-    persist({ ...order, selectedEmailPlan });
-  };
+  const setMigrationDetails = useCallback(
+    (details: Partial<OrderState['migrationDetails']>) => {
+      persist((prev) => ({
+        ...prev,
+        migrationDetails: { ...prev.migrationDetails, ...details },
+        cartCleared: false,
+      }));
+    },
+    [persist],
+  );
 
-  const toggleAutoBackup = () => {
-    persist({
-      ...order,
-      includeAutoBackup: !order.includeAutoBackup,
-    });
-  };
+  const addDomain = useCallback(
+    (domain: DomainItem) => {
+      persist((prev) => {
+        if (prev.domains.some((d) => d.name === domain.name)) return prev;
+        return {
+          ...prev,
+          domains: [...prev.domains, domain],
+          cartCleared: false,
+          lastValidatedTotal: null,
+          activeOrderId: null,
+        };
+      });
+    },
+    [persist],
+  );
+
+  const removeDomain = useCallback(
+    (domainName: string) => {
+      persist((prev) => {
+        const updatedDomains = prev.domains.filter((d) => d.name !== domainName);
+        let updatedEmail = prev.selectedEmailPlan;
+        if (updatedEmail?.assignedDomain === domainName) {
+          updatedEmail = {
+            ...updatedEmail,
+            assignedDomain: updatedDomains[0]?.name || null,
+          };
+        }
+        return {
+          ...prev,
+          domains: updatedDomains,
+          selectedEmailPlan: updatedEmail,
+          lastValidatedTotal: null,
+          activeOrderId: null,
+        };
+      });
+    },
+    [persist],
+  );
+
+  const clearDomains = useCallback(() => {
+    persist((prev) => ({
+      ...prev,
+      domains: [],
+      selectedEmailPlan: null,
+      lastValidatedTotal: null,
+      activeOrderId: null,
+    }));
+  }, [persist]);
+
+  const setEmailPlan = useCallback(
+    (selectedEmailPlan: EmailPlan | null) => {
+      persist((prev) => ({
+        ...prev,
+        selectedEmailPlan,
+        lastValidatedTotal: null,
+        activeOrderId: null,
+      }));
+    },
+    [persist],
+  );
+
+  const toggleAutoBackup = useCallback(() => {
+    persist((prev) => ({
+      ...prev,
+      includeAutoBackup: !prev.includeAutoBackup,
+      lastValidatedTotal: null,
+      activeOrderId: null,
+    }));
+  }, [persist]);
+
+  const setPromoCode = useCallback(
+    (promoCode: string) => {
+      persist((prev) => ({
+        ...prev,
+        promoCode,
+        lastValidatedTotal: null,
+        activeOrderId: null,
+      }));
+    },
+    [persist],
+  );
+
+  const setLastValidatedTotal = useCallback(
+    (lastValidatedTotal: number | null) => {
+      persist((prev) => ({ ...prev, lastValidatedTotal }));
+    },
+    [persist],
+  );
+
+  const setActiveOrderId = useCallback(
+    (activeOrderId: string | null) => {
+      persist((prev) => ({ ...prev, activeOrderId }));
+    },
+    [persist],
+  );
+
+  const clearCart = useCallback(() => {
+    persist((prev) => ({
+      ...prev,
+      cartCleared: true,
+      lastValidatedTotal: null,
+      activeOrderId: null,
+    }));
+  }, [persist]);
+
+  const restoreCart = useCallback(() => {
+    persist((prev) => ({ ...prev, cartCleared: false }));
+  }, [persist]);
+
+  const resetAfterConfirmation = useCallback(() => {
+    persist(() => ({
+      ...INITIAL_ORDER,
+      cartCleared: true,
+    }));
+  }, [persist]);
 
   return (
     <OrderContext.Provider
       value={{
         order,
+        isHydrated,
         selectPlan,
+        setBillingCycle,
         setSetupMode,
         setMigrationDetails,
         addDomain,
@@ -139,6 +277,12 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
         clearDomains,
         setEmailPlan,
         toggleAutoBackup,
+        setPromoCode,
+        setLastValidatedTotal,
+        setActiveOrderId,
+        clearCart,
+        restoreCart,
+        resetAfterConfirmation,
       }}
     >
       {children}
