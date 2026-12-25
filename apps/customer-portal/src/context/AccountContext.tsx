@@ -1,42 +1,74 @@
 // apps/customer-portal/src/context/AccountContext.tsx
 'use client';
 
-import React, { createContext, useContext, useState, useMemo, useEffect } from 'react';
-import { NotificationItem, UserProfile, SSHKey, ActiveSession } from '@/types/account';
-import { fetchCurrentUser } from '@/lib/api';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import type {
+  CustomerProfileResponse,
+  NotificationItem,
+  UserProfile,
+} from '@/types/account';
+import { fetchCustomerProfile } from '@/lib/profile-api';
 
 const EMPTY_PROFILE: UserProfile = {
   id: '',
   name: '',
   email: '',
-  phone: '',
-  company: '',
   role: 'Customer',
   initials: '',
-  timezone: typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC',
-  language: 'English (US)',
   memberSince: '',
-  twoFactorEnabled: false,
-  emailDigest: false,
-  securityAlerts: true,
-  billingAlerts: true,
-  sshKeys: [],
-  activeSessions: [],
+  emailVerified: false,
 };
+
+function computeInitials(fullName: string, email: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length > 1) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+  if (parts.length === 1 && parts[0].length > 0) {
+    return parts[0][0].toUpperCase();
+  }
+  return (email[0] || 'C').toUpperCase();
+}
+
+function toHeaderProfile(data: CustomerProfileResponse): UserProfile {
+  const fullName =
+    `${data.account.firstName || ''} ${data.account.lastName || ''}`.trim() ||
+    data.account.email.split('@')[0];
+
+  const memberSince = data.account.createdAt
+    ? new Date(data.account.createdAt).toLocaleDateString('en-US', {
+        month: 'long',
+        year: 'numeric',
+      })
+    : '';
+
+  return {
+    id: data.account.id,
+    name: fullName,
+    email: data.account.email,
+    role: data.account.role === 'CUSTOMER' ? 'Customer Account' : data.account.role,
+    initials: computeInitials(fullName, data.account.email),
+    memberSince,
+    emailVerified: data.account.emailVerified,
+  };
+}
 
 interface AccountContextType {
   profile: UserProfile;
+  customerProfile: CustomerProfileResponse | null;
+  profileLoading: boolean;
+  profileError: string | null;
+  refreshProfile: () => Promise<void>;
+  applyProfileResponse: (data: CustomerProfileResponse) => void;
   notifications: NotificationItem[];
   unreadCount: number;
-  updateProfile: (updates: Partial<UserProfile>) => void;
-  toggle2FA: () => boolean;
-  toggleEmailDigest: () => boolean;
-  toggleSecurityAlerts: () => boolean;
-  toggleBillingAlerts: () => boolean;
-  addSSHKey: (name: string, keyString: string) => void;
-  deleteSSHKey: (id: string) => void;
-  revokeSession: (id: string) => void;
-  revokeAllOtherSessions: () => void;
   markNotificationAsRead: (id: string) => void;
   markAllNotificationsAsRead: () => void;
   deleteNotification: (id: string) => void;
@@ -46,186 +78,113 @@ interface AccountContextType {
 
 const AccountContext = createContext<AccountContextType | undefined>(undefined);
 
-export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
   const [profile, setProfile] = useState<UserProfile>(EMPTY_PROFILE);
+  const [customerProfile, setCustomerProfile] =
+    useState<CustomerProfileResponse | null>(null);
+  const [profileLoading, setProfileLoading] = useState<boolean>(true);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
-  // 1. Fetch real customer profile and real notifications on mount
+  const applyProfileResponse = useCallback((data: CustomerProfileResponse) => {
+    setCustomerProfile(data);
+    const headerSummary = toHeaderProfile(data);
+    setProfile(headerSummary);
+    setProfileError(null);
+
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('ss_user_name', headerSummary.name);
+      localStorage.setItem('ss_user_email', headerSummary.email);
+    }
+  }, []);
+
+  const refreshProfile = useCallback(async () => {
+    setProfileLoading(true);
+    setProfileError(null);
+    try {
+      const data = await fetchCustomerProfile();
+      applyProfileResponse(data);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Unable to load customer profile.';
+      setProfileError(message);
+    } finally {
+      setProfileLoading(false);
+    }
+  }, [applyProfileResponse]);
+
   useEffect(() => {
-    async function loadAccountData() {
-      // Fast check from local storage to prevent UI flash
-      if (typeof window !== 'undefined') {
-        const cachedName = localStorage.getItem('ss_user_name');
-        const cachedEmail = localStorage.getItem('ss_user_email');
-        if (cachedName) {
-          const parts = cachedName.trim().split(' ').filter(Boolean);
-          const initials =
-            parts.length > 1
-              ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-              : (parts[0]?.[0] || 'U').toUpperCase();
+    let active = true;
 
-          setProfile((prev) => ({
-            ...prev,
-            name: cachedName,
-            email: cachedEmail || prev.email,
-            initials,
-          }));
-        }
-
-        // Load real saved notifications if any exist
-        const savedNotifs = localStorage.getItem('ss_user_notifications');
-        if (savedNotifs) {
-          try {
-            setNotifications(JSON.parse(savedNotifs));
-          } catch {
-            // Ignore parse errors
-          }
-        }
-      }
-
-      // Query live authenticated user from backend /auth/me
-      const user = await fetchCurrentUser();
-      if (user) {
-        const fullName =
-          `${user.firstName || ''} ${user.lastName || ''}`.trim() ||
-          user.email.split('@')[0];
-
-        const parts = fullName.split(' ').filter(Boolean);
-        const initials =
-          parts.length > 1
-            ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-            : (parts[0]?.[0] || 'U').toUpperCase();
-
-        const memberSince = user.createdAt
-          ? new Date(user.createdAt).toLocaleDateString('en-US', {
-              month: 'long',
-              year: 'numeric',
-            })
-          : '2026';
-
-        const currentSession: ActiveSession = {
-          id: `sess_${Date.now()}`,
-          device: typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac') ? 'Mac' : 'Desktop / PC',
-          browser: 'Current Browser',
-          ip: 'Client Session',
-          location: 'Active',
-          lastActive: 'Just now',
-          isCurrent: true,
-        };
-
+    // Fast non-sensitive display cache for navbar while live DB request loads
+    if (typeof window !== 'undefined') {
+      const cachedName = localStorage.getItem('ss_user_name');
+      const cachedEmail = localStorage.getItem('ss_user_email');
+      if (cachedName && cachedEmail) {
         setProfile((prev) => ({
           ...prev,
-          id: user.id,
-          name: fullName,
-          email: user.email,
-          initials,
-          memberSince,
-          role: user.role === 'CUSTOMER' ? 'Customer Account' : user.role,
-          activeSessions: [currentSession],
+          name: cachedName,
+          email: cachedEmail,
+          initials: computeInitials(cachedName, cachedEmail),
         }));
+      }
 
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('ss_user_name', fullName);
-          localStorage.setItem('ss_user_email', user.email);
+      const savedNotifs = localStorage.getItem('ss_user_notifications');
+      if (savedNotifs) {
+        try {
+          const parsed = JSON.parse(savedNotifs);
+          if (Array.isArray(parsed)) {
+            setNotifications(parsed);
+          }
+        } catch {
+          // Ignore malformed local storage
         }
       }
     }
 
-    loadAccountData();
-  }, []);
+    (async () => {
+      try {
+        const data = await fetchCustomerProfile();
+        if (!active) return;
+        applyProfileResponse(data);
+      } catch (err) {
+        if (!active) return;
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Unable to load customer profile.';
+        setProfileError(message);
+      } finally {
+        if (active) {
+          setProfileLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [applyProfileResponse]);
 
   const unreadCount = useMemo(() => {
     return notifications.filter((n) => !n.read).length;
   }, [notifications]);
 
-  const updateProfile = (updates: Partial<UserProfile>) => {
-    setProfile((prev) => ({
-      ...prev,
-      ...updates,
-    }));
-  };
-
-  const toggle2FA = () => {
-    let nextState = false;
-    setProfile((prev) => {
-      nextState = !prev.twoFactorEnabled;
-      return { ...prev, twoFactorEnabled: nextState };
-    });
-    return nextState;
-  };
-
-  const toggleEmailDigest = () => {
-    let nextState = false;
-    setProfile((prev) => {
-      nextState = !prev.emailDigest;
-      return { ...prev, emailDigest: nextState };
-    });
-    return nextState;
-  };
-
-  const toggleSecurityAlerts = () => {
-    let nextState = false;
-    setProfile((prev) => {
-      nextState = !prev.securityAlerts;
-      return { ...prev, securityAlerts: nextState };
-    });
-    return nextState;
-  };
-
-  const toggleBillingAlerts = () => {
-    let nextState = false;
-    setProfile((prev) => {
-      nextState = !prev.billingAlerts;
-      return { ...prev, billingAlerts: nextState };
-    });
-    return nextState;
-  };
-
-  const addSSHKey = (name: string, keyString: string) => {
-    const newKey: SSHKey = {
-      id: `ssh_${Date.now()}`,
-      name,
-      fingerprint: `SHA256:${keyString.slice(0, 8)}...${keyString.slice(-6)}`,
-      addedDate: 'Just now',
-    };
-    setProfile((prev) => ({
-      ...prev,
-      sshKeys: [newKey, ...prev.sshKeys],
-    }));
-  };
-
-  const deleteSSHKey = (id: string) => {
-    setProfile((prev) => ({
-      ...prev,
-      sshKeys: prev.sshKeys.filter((k) => k.id !== id),
-    }));
-  };
-
-  const revokeSession = (id: string) => {
-    setProfile((prev) => ({
-      ...prev,
-      activeSessions: prev.activeSessions.filter((s) => s.id !== id),
-    }));
-  };
-
-  const revokeAllOtherSessions = () => {
-    setProfile((prev) => ({
-      ...prev,
-      activeSessions: prev.activeSessions.filter((s) => s.isCurrent),
-    }));
-  };
-
-  const markNotificationAsRead = (id: string) => {
+  const markNotificationAsRead = useCallback((id: string) => {
     setNotifications((prev) => {
-      const updated = prev.map((n) => (n.id === id ? { ...n, read: true } : n));
+      const updated = prev.map((n) =>
+        n.id === id ? { ...n, read: true } : n,
+      );
       if (typeof window !== 'undefined') {
         localStorage.setItem('ss_user_notifications', JSON.stringify(updated));
       }
       return updated;
     });
-  };
+  }, []);
 
-  const markAllNotificationsAsRead = () => {
+  const markAllNotificationsAsRead = useCallback(() => {
     setNotifications((prev) => {
       const updated = prev.map((n) => ({ ...n, read: true }));
       if (typeof window !== 'undefined') {
@@ -233,9 +192,9 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
       return updated;
     });
-  };
+  }, []);
 
-  const deleteNotification = (id: string) => {
+  const deleteNotification = useCallback((id: string) => {
     setNotifications((prev) => {
       const updated = prev.filter((n) => n.id !== id);
       if (typeof window !== 'undefined') {
@@ -243,16 +202,16 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
       return updated;
     });
-  };
+  }, []);
 
-  const clearAllNotifications = () => {
+  const clearAllNotifications = useCallback(() => {
     setNotifications([]);
     if (typeof window !== 'undefined') {
       localStorage.removeItem('ss_user_notifications');
     }
-  };
+  }, []);
 
-  const addNotification = (item: Omit<NotificationItem, 'id'>) => {
+  const addNotification = useCallback((item: Omit<NotificationItem, 'id'>) => {
     const newItem: NotificationItem = {
       ...item,
       id: `notif_${Date.now()}`,
@@ -264,23 +223,19 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
       return updated;
     });
-  };
+  }, []);
 
   return (
     <AccountContext.Provider
       value={{
         profile,
+        customerProfile,
+        profileLoading,
+        profileError,
+        refreshProfile,
+        applyProfileResponse,
         notifications,
         unreadCount,
-        updateProfile,
-        toggle2FA,
-        toggleEmailDigest,
-        toggleSecurityAlerts,
-        toggleBillingAlerts,
-        addSSHKey,
-        deleteSSHKey,
-        revokeSession,
-        revokeAllOtherSessions,
         markNotificationAsRead,
         markAllNotificationsAsRead,
         deleteNotification,
