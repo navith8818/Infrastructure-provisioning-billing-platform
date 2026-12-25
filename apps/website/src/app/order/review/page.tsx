@@ -13,6 +13,7 @@ import {
     Sparkles,
 } from 'lucide-react';
 import { useOrder } from '@/context/OrderContext';
+import { calculateOrderPreview, formatLkr } from '@/lib/order-pricing';
 
 export default function ReviewPage() {
     const router = useRouter();
@@ -20,6 +21,7 @@ export default function ReviewPage() {
 
     const primaryDomain = order.domains[0]?.name || 'No domain selected';
     const isTrial = order.plan.trial ?? false;
+    const preview = calculateOrderPreview(order);
 
     return (
         <div className="space-y-8">
@@ -165,21 +167,18 @@ export default function ReviewPage() {
                 </div>
             </div>
 
-            {/* Initial Charge Summary Card */}
+                        {/* Order Total Summary Card */}
             <div className="p-5 rounded-2xl bg-[#09090c] border border-white/5 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                     <CheckCircle2 size={16} className="text-[#F57E20]" />
-                    <span className="text-xs text-white/70">Initial charge due today:</span>
+                    <span className="text-xs text-white/70">
+                        Total due today ({preview.billingCycle}):
+                    </span>
                 </div>
                 <div className="text-right">
                     <span className="text-lg font-extrabold text-white">
-                        {isTrial ? 'LKR 0.00' : `LKR ${order.plan.priceMonthlyLkr.toLocaleString()}`}
+                        {formatLkr(preview.totalDueToday)}
                     </span>
-                    {isTrial && (
-                        <span className="text-[10px] text-emerald-400 block font-medium">
-                            Free Trial Activated · No immediate charge
-                        </span>
-                    )}
                 </div>
             </div>
         </div>

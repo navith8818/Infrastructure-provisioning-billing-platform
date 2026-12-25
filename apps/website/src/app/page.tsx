@@ -504,9 +504,9 @@ function PricingSection() {
   useEffect(() => {
     async function loadCatalog() {
       try {
-        const result = await apiFetch<HostingProduct[] | { success?: boolean; data?: HostingProduct[] }>(
-          "/catalog/products"
-        );
+        const result = await apiFetch<
+          HostingProduct[] | { success?: boolean; data?: HostingProduct[] }
+        >("/catalog/products");
 
         const list = Array.isArray(result) ? result : result?.data;
         if (Array.isArray(list) && list.length > 0) {
@@ -519,8 +519,53 @@ function PricingSection() {
     loadCatalog();
   }, []);
 
-  const handleChoosePlan = () => {
-    router.push("/pricing");
+  const webPlans = products.filter((p) => (p.type ?? "SHARED") === "SHARED");
+  const vpsPlans = products.filter((p) => p.type === "VPS");
+
+  const getMinMonthlyPrice = (list: HostingProduct[], fallback: number) => {
+    if (list.length === 0) return fallback;
+    return Math.min(...list.map((p) => Number(p.priceMonthlyLkr)));
+  };
+
+  const categories = [
+    {
+      key: "web" as const,
+      name: "Web Hosting",
+      tagline: "Fast, reliable cPanel hosting for websites, blogs, and businesses.",
+      startingPrice: getMinMonthlyPrice(webPlans, 458),
+      planCount: webPlans.length || 3,
+      isPopular: false,
+      features: [
+        "100% genuine licensed cPanel",
+        "Pure NVMe cloud storage",
+        "Auto-renewing Free SSL",
+        "Advanced cPGuard Security & WAF",
+        "Automated cloud backups",
+        "Free 24/7 expert support",
+      ],
+      buttonLabel: "Get Started",
+    },
+    {
+      key: "vps" as const,
+      name: "VPS Hosting",
+      tagline: "Dedicated vCPU, NVMe storage, and root access for growing apps.",
+      startingPrice: getMinMonthlyPrice(vpsPlans, 2450),
+      planCount: vpsPlans.length || 3,
+      isPopular: true,
+      features: [
+        "Dedicated IP address",
+        "Dedicated vCPU & NVMe storage",
+        "Full root access included",
+        "Unlimited high-speed bandwidth",
+        "Advanced cPGuard Security",
+        "Automated backups & snapshots",
+      ],
+      buttonLabel: "Get Started",
+    },
+  ];
+
+  const handleChooseCategory = (category: "web" | "vps") => {
+    router.push(`/pricing?type=${category}`);
   };
 
   return (
@@ -531,8 +576,9 @@ function PricingSection() {
     >
       <div className="max-w-7xl mx-auto px-6 lg:px-8 relative z-10">
         <div
-          className={`text-center max-w-3xl mx-auto mb-20 scroll-hidden ${isInView ? "scroll-visible" : ""
-            }`}
+          className={`text-center max-w-3xl mx-auto mb-20 scroll-hidden ${
+            isInView ? "scroll-visible" : ""
+          }`}
         >
           <h2 className="text-[#e8702a] font-semibold tracking-wide uppercase text-sm mb-4">
             Pricing
@@ -543,68 +589,63 @@ function PricingSection() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
-          {products.map((product, idx) => {
-            const isPopular = product.isPopular ?? (product.id === "vps" || product.type === "VPS");
-
-            return (
-              <div
-                key={product.id || idx}
-                className={`relative rounded-[32px] p-10 transition-colors duration-300 scroll-hidden ${isPopular
-                    ? "bg-gradient-to-b from-[#1a1310] to-[#111111] border border-[#e8702a]/30"
-                    : "bg-[#111111] border border-white/10 hover:border-white/20"
-                  } ${isInView ? "scroll-visible" : ""}`}
-                style={{ transitionDelay: `${idx * 150}ms` }}
-              >
-                {isPopular && (
-                  <div className="absolute top-0 right-10 -translate-y-1/2 bg-[#e8702a] text-white text-xs font-bold px-4 py-1.5 rounded-full uppercase tracking-wide">
-                    Most Popular
-                  </div>
-                )}
-
-                <h4 className="text-2xl font-bold text-white mb-2">
-                  {product.name}
-                </h4>
-                <p className="text-white/50 text-sm mb-8">
-                  {product.tagline || (isPopular
-                    ? "Dedicated resources for growing applications."
-                    : "Perfect for personal sites and small businesses.")}
-                </p>
-
-                <div className="flex items-baseline gap-2 mb-8 pb-8 border-b border-white/10">
-                  <span className="text-5xl font-bold text-white">
-                    LKR {product.priceMonthlyLkr.toLocaleString()}
-                  </span>
-                  <span className="text-white/50">/month</span>
+          {categories.map((cat, idx) => (
+            <div
+              key={cat.key}
+              className={`relative rounded-[32px] p-10 transition-colors duration-300 scroll-hidden ${
+                cat.isPopular
+                  ? "bg-gradient-to-b from-[#1a1310] to-[#111111] border border-[#e8702a]/30"
+                  : "bg-[#111111] border border-white/10 hover:border-white/20"
+              } ${isInView ? "scroll-visible" : ""}`}
+              style={{ transitionDelay: `${idx * 150}ms` }}
+            >
+              {cat.isPopular && (
+                <div className="absolute top-0 right-10 -translate-y-1/2 bg-[#e8702a] text-white text-xs font-bold px-4 py-1.5 rounded-full uppercase tracking-wide">
+                  Most Popular
                 </div>
+              )}
 
-                <ul className="space-y-4 mb-10">
-                  {product.features.map((feat, i) => (
-                    <li
-                      key={i}
-                      className="flex items-center gap-3 text-white/80 text-sm"
-                    >
-                      <CheckCircle2
-                        size={18}
-                        className="text-[#e8702a] flex-shrink-0"
-                      />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
+              <h4 className="text-2xl font-bold text-white mb-2">{cat.name}</h4>
+              <p className="text-white/50 text-sm mb-8">{cat.tagline}</p>
 
-                <button
-                  type="button"
-                  onClick={handleChoosePlan}
-                  className={`w-full py-4 rounded-full font-semibold transition-all hover:scale-[1.01] active:scale-95 cursor-pointer ${isPopular
-                      ? "bg-[#e8702a] hover:bg-[#d2611f] text-white hover:-translate-y-0.5"
-                      : "bg-white/5 hover:bg-white/10 border border-white/10 text-white"
-                    }`}
-                >
-                  {isPopular ? "Deploy Server" : "Get Started"}
-                </button>
+              <div className="flex items-baseline gap-2 mb-8 pb-8 border-b border-white/10">
+                <span className="text-xs uppercase tracking-wider text-white/50 mr-1">
+                  Starting at
+                </span>
+                <span className="text-5xl font-bold text-white">
+                  LKR {cat.startingPrice.toLocaleString()}
+                </span>
+                <span className="text-white/50">/month</span>
               </div>
-            );
-          })}
+
+              <ul className="space-y-4 mb-10">
+                {cat.features.map((feat, i) => (
+                  <li
+                    key={i}
+                    className="flex items-center gap-3 text-white/80 text-sm"
+                  >
+                    <CheckCircle2
+                      size={18}
+                      className="text-[#e8702a] flex-shrink-0"
+                    />
+                    <span>{feat}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <button
+                type="button"
+                onClick={() => handleChooseCategory(cat.key)}
+                className={`w-full py-4 rounded-full font-semibold transition-all hover:scale-[1.01] active:scale-95 cursor-pointer ${
+                  cat.isPopular
+                    ? "bg-[#e8702a] hover:bg-[#d2611f] text-white hover:-translate-y-0.5"
+                    : "bg-white/5 hover:bg-white/10 border border-white/10 text-white"
+                }`}
+              >
+                {cat.buttonLabel}
+              </button>
+            </div>
+          ))}
         </div>
       </div>
     </section>

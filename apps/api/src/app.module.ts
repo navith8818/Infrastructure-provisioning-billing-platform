@@ -12,6 +12,7 @@ import { CatalogModule } from './catalog/catalog.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { HostingServersModule } from './hosting-servers/hosting-servers.module.js';
 import { HostingModule } from './hosting/hosting.module.js';
+import { OrdersModule } from './orders/orders.module.js';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { HostingModule } from './hosting/hosting.module.js';
     AdminModule,
     HostingServersModule,
     HostingModule,
+    OrdersModule,
   ],
   controllers: [AppController],
   providers: [
