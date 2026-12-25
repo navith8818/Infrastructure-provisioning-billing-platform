@@ -1,9 +1,21 @@
 // apps/admin-portal/src/components/charts/PackageDistributionChart.tsx
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
+import {
+  Chart as ChartJS,
+  ArcElement,
+  Tooltip,
+  type ActiveElement,
+  type ChartData,
+  type ChartEvent,
+  type ChartOptions,
+} from "chart.js";
+import { Doughnut } from "react-chartjs-2";
+
+ChartJS.register(ArcElement, Tooltip);
 
 export interface PackageTierMetric {
   id: string;
@@ -30,29 +42,102 @@ export const PackageDistributionChart: React.FC<
 > = ({ data }) => {
   const router = useRouter();
   const [hoveredTierId, setHoveredTierId] = useState<string | null>(null);
+  const chartRef = useRef<ChartJS<"doughnut"> | null>(null);
 
-  const tiers = data?.tiers || [];
+  const tiers = useMemo(() => data?.tiers || [], [data?.tiers]);
   const totalActive = data?.totalActiveServices ?? 0;
   const totalMrr = data?.totalMonthlyMrr ?? 0.0;
+  const hasData = tiers.some((t) => t.sharePct > 0);
 
-  const size = 152;
-  const strokeWidth = 20;
-  const radius = 54;
-  const center = size / 2;
-  const circumference = 2 * Math.PI * radius;
+  const chartData = useMemo<ChartData<"doughnut">>(() => {
+    if (!hasData) {
+      return {
+        labels: ["No active services"],
+        datasets: [
+          {
+            data: [100],
+            backgroundColor: ["#f1f5f9"],
+            borderWidth: 0,
+            hoverOffset: 0,
+          },
+        ],
+      };
+    }
 
-  let accumulatedPct = 0;
-  const slices = tiers.map((t) => {
-    const pct = t.sharePct / 100;
-    const sliceLength = pct * circumference;
-    const offset = -accumulatedPct * circumference;
-    accumulatedPct += pct;
     return {
-      ...t,
-      strokeDasharray: `${sliceLength} ${circumference - sliceLength}`,
-      strokeDashoffset: offset,
+      labels: tiers.map((t) => t.name),
+      datasets: [
+        {
+          data: tiers.map((t) => t.sharePct),
+          backgroundColor: tiers.map((t) => t.color),
+          borderWidth: 0,
+          hoverOffset: 5,
+        },
+      ],
     };
-  });
+  }, [tiers, hasData]);
+
+  const chartOptions = useMemo<ChartOptions<"doughnut">>(
+    () => ({
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: "72%",
+      animation: { duration: 300 },
+      onHover: (_event: ChartEvent, elements: ActiveElement[]) => {
+        if (!hasData || elements.length === 0) {
+          setHoveredTierId(null);
+          return;
+        }
+        const idx = elements[0].index;
+        setHoveredTierId(tiers[idx]?.id ?? null);
+      },
+      onClick: () => {
+        if (hasData) router.push("/packages");
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          enabled: hasData,
+          backgroundColor: "rgba(17, 24, 39, 0.95)",
+          titleColor: "#f3f4f6",
+          bodyColor: "#d1d5db",
+          borderColor: "rgba(55, 65, 81, 0.6)",
+          borderWidth: 1,
+          padding: 9,
+          cornerRadius: 10,
+          titleFont: { size: 11, weight: "bold" },
+          bodyFont: { size: 11 },
+          callbacks: {
+            label: (item) => {
+              const tier = tiers[item.dataIndex];
+              if (!tier) return "";
+              return [
+                ` ${tier.activeServicesCount} ${tier.activeServicesCount === 1 ? "account" : "accounts"} (${tier.sharePct}%)`,
+                ` MRR: LKR ${tier.mrr.toFixed(2)}/mo`,
+              ];
+            },
+          },
+        },
+      },
+    }),
+    [tiers, hasData, router],
+  );
+
+  const handleRowEnter = (tierId: string, index: number) => {
+    setHoveredTierId(tierId);
+    if (hasData && chartRef.current) {
+      chartRef.current.setActiveElements([{ datasetIndex: 0, index }]);
+      chartRef.current.update("none");
+    }
+  };
+
+  const handleRowLeave = () => {
+    setHoveredTierId(null);
+    if (chartRef.current) {
+      chartRef.current.setActiveElements([]);
+      chartRef.current.update("none");
+    }
+  };
 
   return (
     <div className="bg-white rounded-2xl border border-gray-200/90 p-5 sm:p-6 shadow-2xs flex flex-col justify-between transition-all">
@@ -68,6 +153,7 @@ export const PackageDistributionChart: React.FC<
         </div>
 
         <button
+          type="button"
           onClick={() => router.push("/packages")}
           className="text-xs font-semibold text-[#e8702a] hover:underline flex items-center gap-1 shrink-0 cursor-pointer pt-0.5"
         >
@@ -76,44 +162,10 @@ export const PackageDistributionChart: React.FC<
         </button>
       </div>
 
-      {/* Centered Donut Graphic */}
+      {/* Centered Chart.js Donut Graphic */}
       <div className="flex justify-center py-2">
-        <div className="relative flex items-center justify-center">
-          <svg
-            width={size}
-            height={size}
-            className="transform -rotate-90 select-none overflow-visible"
-          >
-            <circle
-              cx={center}
-              cy={center}
-              r={radius}
-              fill="transparent"
-              stroke="#f1f5f9"
-              strokeWidth={strokeWidth}
-            />
-
-            {slices.map((slice) => {
-              const isHovered = hoveredTierId === slice.id;
-              return (
-                <circle
-                  key={slice.id}
-                  cx={center}
-                  cy={center}
-                  r={radius}
-                  fill="transparent"
-                  stroke={slice.color}
-                  strokeWidth={isHovered ? strokeWidth + 4 : strokeWidth}
-                  strokeDasharray={slice.strokeDasharray}
-                  strokeDashoffset={slice.strokeDashoffset}
-                  className="transition-all duration-300 cursor-pointer"
-                  onMouseEnter={() => setHoveredTierId(slice.id)}
-                  onMouseLeave={() => setHoveredTierId(null)}
-                  onClick={() => router.push("/packages")}
-                />
-              );
-            })}
-          </svg>
+        <div className="relative w-[152px] h-[152px] flex items-center justify-center cursor-pointer">
+          <Doughnut ref={chartRef} data={chartData} options={chartOptions} />
 
           {/* Center Text (Active Services Readout) */}
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2 select-none">
@@ -129,13 +181,13 @@ export const PackageDistributionChart: React.FC<
 
       {/* Numerical Breakdown Rows */}
       <div className="space-y-2 pt-1 text-xs">
-        {tiers.map((tier) => {
+        {tiers.map((tier, idx) => {
           const isHovered = hoveredTierId === tier.id;
           return (
             <div
               key={tier.id}
-              onMouseEnter={() => setHoveredTierId(tier.id)}
-              onMouseLeave={() => setHoveredTierId(null)}
+              onMouseEnter={() => handleRowEnter(tier.id, idx)}
+              onMouseLeave={handleRowLeave}
               onClick={() => router.push("/packages")}
               className={`px-3 py-2 rounded-xl transition-all cursor-pointer flex items-center justify-between border ${
                 isHovered

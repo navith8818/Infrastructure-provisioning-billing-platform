@@ -35,6 +35,7 @@ export const DashboardPage: React.FC = () => {
       }>('/admin/dashboard/stats');
 
       setDashboardData(response.data);
+      console.log(response.data);
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to fetch live database metrics');
     } finally {
@@ -106,7 +107,7 @@ export const DashboardPage: React.FC = () => {
             Operational Dashboard
           </h1>
           <p className="text-xs text-gray-500 mt-1">
-            Real-time infrastructure health, billing status, and business operations for Server Salad.
+            Real time infrastructure health, billing status, and business operations for Server Salad.
           </p>
         </div>
 

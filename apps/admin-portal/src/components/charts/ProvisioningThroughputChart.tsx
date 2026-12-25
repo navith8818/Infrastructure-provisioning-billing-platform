@@ -1,11 +1,25 @@
 // apps/admin-portal/src/components/charts/ProvisioningThroughputChart.tsx
 "use client";
 
-import React, { useState, useMemo, useRef, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Clock, RefreshCw, AlertTriangle } from "lucide-react";
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Tooltip,
+  type ActiveElement,
+  type ChartData,
+  type ChartEvent,
+  type ChartOptions,
+} from "chart.js";
+import { Bar } from "react-chartjs-2";
 import { AdminModal } from "../ui/AdminModal";
 import { AdminButton } from "../ui/AdminButton";
+
+ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip);
 
 export interface ProvisioningDayPoint {
   date: string;
@@ -28,9 +42,17 @@ export interface ProvisioningThroughputSummary {
   ranges?: Record<"7d" | "30d" | "ytd", ProvisioningThroughputSummary>;
 }
 
+export interface FailingJobInfo {
+  id: string;
+  jobCode: string;
+  serviceDomain: string;
+  errorMessage?: string | null;
+  attemptsCount: number;
+}
+
 interface ProvisioningThroughputChartProps {
   data?: ProvisioningThroughputSummary;
-  failingJob?: any;
+  failingJob?: FailingJobInfo | null;
   onRetryJob?: (jobId: string) => Promise<void>;
 }
 
@@ -39,8 +61,8 @@ export const ProvisioningThroughputChart: React.FC<
 > = ({ data, failingJob, onRetryJob }) => {
   const router = useRouter();
   const [timeRange, setTimeRange] = useState<"7d" | "30d" | "ytd">("7d");
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const [selectedFailedJob, setSelectedFailedJob] = useState<any | null>(null);
+  const [selectedFailedJob, setSelectedFailedJob] =
+    useState<FailingJobInfo | null>(null);
   const [isRetrying, setIsRetrying] = useState(false);
 
   const [visibleSeries, setVisibleSeries] = useState({
@@ -53,24 +75,8 @@ export const ProvisioningThroughputChart: React.FC<
     setVisibleSeries((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const chartWrapperRef = useRef<HTMLDivElement>(null);
-  const [chartWidth, setChartWidth] = useState(500);
-
-  useEffect(() => {
-    if (!chartWrapperRef.current) return;
-    const updateWidth = () => {
-      if (chartWrapperRef.current)
-        setChartWidth(chartWrapperRef.current.clientWidth);
-    };
-    updateWidth();
-    const ro = new ResizeObserver(updateWidth);
-    ro.observe(chartWrapperRef.current);
-    return () => ro.disconnect();
-  }, []);
-
   // Dynamically group and calculate metrics for 7D (Days), 30D (Weeks), and YTD (Months)
   const summary = useMemo(() => {
-    // 1. If backend supplies pre-aggregated ranges directly, use them
     if (data?.ranges && data.ranges[timeRange]) {
       return data.ranges[timeRange];
     }
@@ -79,12 +85,15 @@ export const ProvisioningThroughputChart: React.FC<
     const now = new Date();
 
     if (timeRange === "7d") {
-      // Days view: past 7 days
       const daysCount = 7;
       const dayPoints: ProvisioningDayPoint[] = [];
 
       for (let i = daysCount - 1; i >= 0; i--) {
-        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        const d = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() - i,
+        );
         const dateStr = d.toISOString().split("T")[0];
         const label = d.toLocaleDateString("en-US", {
           month: "short",
@@ -93,10 +102,7 @@ export const ProvisioningThroughputChart: React.FC<
 
         const match = rawPoints.find((p) => p.date === dateStr);
         if (match) {
-          dayPoints.push({
-            ...match,
-            label,
-          });
+          dayPoints.push({ ...match, label });
         } else {
           dayPoints.push({
             date: dateStr,
@@ -126,7 +132,6 @@ export const ProvisioningThroughputChart: React.FC<
     }
 
     if (timeRange === "30d") {
-      // Weeks view: past 30 days grouped into 5 weekly intervals
       const weeksCount = 5;
       const weekPoints: ProvisioningDayPoint[] = [];
 
@@ -139,15 +144,21 @@ export const ProvisioningThroughputChart: React.FC<
           return pDate >= wStart && pDate <= wEnd;
         });
 
-        const succeeded = matching.reduce((sum, p) => sum + (p.succeeded || 0), 0);
+        const succeeded = matching.reduce(
+          (sum, p) => sum + (p.succeeded || 0),
+          0,
+        );
         const queued = matching.reduce((sum, p) => sum + (p.queued || 0), 0);
-        const retrying = matching.reduce((sum, p) => sum + (p.retrying || 0), 0);
+        const retrying = matching.reduce(
+          (sum, p) => sum + (p.retrying || 0),
+          0,
+        );
         const failed = matching.reduce((sum, p) => sum + (p.failed || 0), 0);
         const total = succeeded + queued + retrying + failed;
 
         const weekLabel = `W${Math.ceil(wEnd.getDate() / 7)} ${wEnd.toLocaleDateString(
           "en-US",
-          { month: "short" }
+          { month: "short" },
         )}`;
 
         weekPoints.push({
@@ -177,7 +188,6 @@ export const ProvisioningThroughputChart: React.FC<
     }
 
     if (timeRange === "ytd") {
-      // Months view: calendar months from January to current month
       const currentMonth = now.getMonth();
       const monthPoints: ProvisioningDayPoint[] = [];
 
@@ -190,9 +200,15 @@ export const ProvisioningThroughputChart: React.FC<
           return pDate >= mStart && pDate < mEnd;
         });
 
-        const succeeded = matching.reduce((sum, p) => sum + (p.succeeded || 0), 0);
+        const succeeded = matching.reduce(
+          (sum, p) => sum + (p.succeeded || 0),
+          0,
+        );
         const queued = matching.reduce((sum, p) => sum + (p.queued || 0), 0);
-        const retrying = matching.reduce((sum, p) => sum + (p.retrying || 0), 0);
+        const retrying = matching.reduce(
+          (sum, p) => sum + (p.retrying || 0),
+          0,
+        );
         const failed = matching.reduce((sum, p) => sum + (p.failed || 0), 0);
         const total = succeeded + queued + retrying + failed;
 
@@ -208,7 +224,10 @@ export const ProvisioningThroughputChart: React.FC<
       }
 
       const totalJobs = monthPoints.reduce((sum, p) => sum + p.total, 0);
-      const succeededJobs = monthPoints.reduce((sum, p) => sum + p.succeeded, 0);
+      const succeededJobs = monthPoints.reduce(
+        (sum, p) => sum + p.succeeded,
+        0,
+      );
       const successRatePct =
         totalJobs > 0 ? Math.round((succeededJobs / totalJobs) * 100) : 100;
 
@@ -239,14 +258,6 @@ export const ProvisioningThroughputChart: React.FC<
   const medianSpeed = summary.medianDurationSec;
   const failedJobsCount = points.reduce((sum, p) => sum + p.failed, 0);
 
-  const width = Math.max(chartWidth, 360);
-  const height = 210;
-  const padding = { top: 15, right: 15, bottom: 25, left: 35 };
-  const plotW = Math.max(10, width - padding.left - padding.right);
-  const plotH = Math.max(10, height - padding.top - padding.bottom);
-
-  const maxJobs = Math.max(...points.map((p) => p.total), 5) * 1.25;
-
   const handleRetry = async (jobId: string) => {
     if (!onRetryJob) return;
     setIsRetrying(true);
@@ -258,8 +269,126 @@ export const ProvisioningThroughputChart: React.FC<
     }
   };
 
-  const activeIndex = hoveredIndex;
-  const activeItem = activeIndex !== null ? points[activeIndex] : null;
+  const chartData = useMemo<ChartData<"bar">>(
+    () => ({
+      labels: points.map((p) => p.label),
+      datasets: [
+        {
+          label: "Succeeded",
+          data: points.map((p) => (visibleSeries.succeeded ? p.succeeded : 0)),
+          backgroundColor: "#10b981",
+          borderRadius: 3,
+          maxBarThickness: 32,
+          stack: "jobs",
+        },
+        {
+          label: "Queue / Retry",
+          data: points.map((p) =>
+            visibleSeries.queuedRetrying ? p.queued + p.retrying : 0,
+          ),
+          backgroundColor: "#f59e0b",
+          borderRadius: 3,
+          maxBarThickness: 32,
+          stack: "jobs",
+        },
+        {
+          label: "Failed",
+          data: points.map((p) => (visibleSeries.failed ? p.failed : 0)),
+          backgroundColor: "#f43f5e",
+          borderRadius: 3,
+          maxBarThickness: 32,
+          stack: "jobs",
+        },
+      ],
+    }),
+    [points, visibleSeries],
+  );
+
+  const chartOptions = useMemo<ChartOptions<"bar">>(() => {
+    const suggestedMax = Math.max(...points.map((p) => p.total), 5) * 1.25;
+
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 300 },
+      interaction: {
+        mode: "index",
+        intersect: false,
+      },
+      onClick: (_event: ChartEvent, elements: ActiveElement[]) => {
+        const idx = elements[0]?.index;
+        const pt = idx !== undefined ? points[idx] : undefined;
+        if (pt && pt.failed > 0 && failingJob) {
+          setSelectedFailedJob(failingJob);
+        } else {
+          router.push("/provisioning");
+        }
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          enabled: true,
+          backgroundColor: "rgba(17, 24, 39, 0.95)",
+          titleColor: "#e5e7eb",
+          bodyColor: "#d1d5db",
+          borderColor: "rgba(55, 65, 81, 0.6)",
+          borderWidth: 1,
+          padding: 10,
+          cornerRadius: 10,
+          titleFont: { size: 11, weight: "bold" },
+          bodyFont: { size: 11 },
+          callbacks: {
+            title: (items) => {
+              const idx = items[0]?.dataIndex ?? 0;
+              const pt = points[idx];
+              return pt ? `${pt.label}  —  ${pt.total} Total` : "";
+            },
+            label: (item) => {
+              const pt = points[item.dataIndex];
+              if (!pt) return "";
+              if (item.datasetIndex === 0) return ` Succeeded: ${pt.succeeded}`;
+              if (item.datasetIndex === 1) {
+                return ` Queue / Retry: ${pt.queued + pt.retrying}`;
+              }
+              return ` Failed: ${pt.failed}`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: {
+          stacked: true,
+          grid: { display: false },
+          border: { display: false },
+          ticks: {
+            color: "#9ca3af",
+            font: { size: 10, weight: 500 },
+            maxRotation: 0,
+          },
+        },
+        y: {
+          stacked: true,
+          beginAtZero: true,
+          suggestedMax,
+          border: { display: false, dash: [3, 3] },
+          grid: {
+            color: "#f1f5f9",
+            tickLength: 0,
+          },
+          ticks: {
+            maxTicksLimit: 4,
+            precision: 0,
+            color: "#9ca3af",
+            padding: 6,
+            font: {
+              size: 10,
+              family: "ui-monospace, SFMono-Regular, Menlo, monospace",
+            },
+          },
+        },
+      },
+    };
+  }, [points, failingJob, router]);
 
   return (
     <div className="bg-white rounded-2xl border border-gray-200/90 p-5 sm:p-6 shadow-2xs h-full flex flex-col justify-between relative transition-all overflow-hidden">
@@ -270,9 +399,7 @@ export const ProvisioningThroughputChart: React.FC<
             <h3 className="text-sm sm:text-base font-bold text-gray-900 tracking-tight truncate">
               Automated Provisioning Throughput
             </h3>
-            <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-md">
-              {successRatePct}% SLA
-            </span>
+            
           </div>
           <p className="text-[11px] text-gray-500 mt-0.5 truncate">
             {summary.subtitle}
@@ -284,6 +411,7 @@ export const ProvisioningThroughputChart: React.FC<
           {/* Series Visibility Legend */}
           <div className="flex items-center gap-2.5 text-[11px]">
             <button
+              type="button"
               onClick={() => toggleSeries("succeeded")}
               className={`flex items-center gap-1 transition-opacity cursor-pointer ${
                 visibleSeries.succeeded
@@ -296,6 +424,7 @@ export const ProvisioningThroughputChart: React.FC<
             </button>
 
             <button
+              type="button"
               onClick={() => toggleSeries("queuedRetrying")}
               className={`flex items-center gap-1 transition-opacity cursor-pointer ${
                 visibleSeries.queuedRetrying
@@ -308,6 +437,7 @@ export const ProvisioningThroughputChart: React.FC<
             </button>
 
             <button
+              type="button"
               onClick={() => toggleSeries("failed")}
               className={`flex items-center gap-1 transition-opacity cursor-pointer ${
                 visibleSeries.failed
@@ -325,6 +455,7 @@ export const ProvisioningThroughputChart: React.FC<
             {(["7d", "30d", "ytd"] as const).map((tr) => (
               <button
                 key={tr}
+                type="button"
                 onClick={() => setTimeRange(tr)}
                 className={`px-2.5 py-1 rounded-md uppercase transition-all cursor-pointer ${
                   timeRange === tr
@@ -345,7 +476,7 @@ export const ProvisioningThroughputChart: React.FC<
           <span className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900 font-sans">
             {successRatePct}%
           </span>
-          <span className="text-emerald-800 font-bold text-xs bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200/70">
+          <span className="text-white font-bold text-xs bg-emerald-600 px-2.5 py-1 rounded-md">
             {succeededJobs} / {totalJobs} Succeeded
           </span>
         </div>
@@ -361,179 +492,9 @@ export const ProvisioningThroughputChart: React.FC<
         </div>
       </div>
 
-      {/* Stacked Column Chart Viewport */}
-      <div
-        ref={chartWrapperRef}
-        className="relative w-full mt-2 flex-1 flex flex-col justify-end"
-      >
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-48 sm:h-52 select-none overflow-hidden"
-          onMouseLeave={() => setHoveredIndex(null)}
-        >
-          {/* Horizontal Grid lines */}
-          {[0, 0.5, 1].map((pct, idx) => {
-            const y = padding.top + plotH * pct;
-            const val = Math.round(maxJobs * (1 - pct));
-            return (
-              <g key={idx}>
-                <line
-                  x1={padding.left}
-                  y1={y}
-                  x2={width - padding.right}
-                  y2={y}
-                  stroke="#f1f5f9"
-                  strokeWidth="1"
-                  strokeDasharray="3 3"
-                />
-                <text
-                  x={padding.left - 6}
-                  y={y + 3}
-                  textAnchor="end"
-                  className="fill-gray-400 text-[10px] font-mono"
-                >
-                  {val}
-                </text>
-              </g>
-            );
-          })}
-
-          {/* Stacked Columns with dynamic column width based on interval */}
-          {points.map((p, idx) => {
-            const colWidth = Math.max(
-              12,
-              Math.min(32, (plotW / points.length) * 0.55)
-            );
-            const x =
-              padding.left +
-              (idx / Math.max(1, points.length - 1)) * (plotW - colWidth);
-
-            const succCount = visibleSeries.succeeded ? p.succeeded : 0;
-            const queueCount = visibleSeries.queuedRetrying
-              ? p.queued + p.retrying
-              : 0;
-            const failCount = visibleSeries.failed ? p.failed : 0;
-
-            const succH = (succCount / maxJobs) * plotH;
-            const queueH = (queueCount / maxJobs) * plotH;
-            const failH = (failCount / maxJobs) * plotH;
-
-            const baseBottom = padding.top + plotH;
-            const succY = baseBottom - succH;
-            const queueY = succY - queueH;
-            const failY = queueY - failH;
-
-            return (
-              <g
-                key={idx}
-                className="cursor-pointer transition-all duration-150"
-                onMouseEnter={() => setHoveredIndex(idx)}
-                onClick={() => {
-                  if (p.failed > 0 && failingJob)
-                    setSelectedFailedJob(failingJob);
-                  else router.push("/provisioning");
-                }}
-              >
-                {/* Succeeded Segment */}
-                {succH > 0 && (
-                  <rect
-                    x={x}
-                    y={succY}
-                    width={colWidth}
-                    height={succH}
-                    fill="#10b981"
-                    rx="2"
-                  />
-                )}
-                {/* Queued / Retrying Segment */}
-                {queueH > 0 && (
-                  <rect
-                    x={x}
-                    y={queueY}
-                    width={colWidth}
-                    height={queueH}
-                    fill="#f59e0b"
-                    rx="2"
-                  />
-                )}
-                {/* Failed Segment */}
-                {failH > 0 && (
-                  <rect
-                    x={x}
-                    y={failY}
-                    width={colWidth}
-                    height={failH}
-                    fill="#f43f5e"
-                    rx="2"
-                    className="animate-pulse"
-                  />
-                )}
-
-                {/* X-Axis Labels: Days for 7D, Weeks for 30D, Months for YTD */}
-                <text
-                  x={x + colWidth / 2}
-                  y={height - 6}
-                  textAnchor="middle"
-                  className="fill-gray-400 text-[10px] font-sans font-medium"
-                >
-                  {p.label}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-
-        {/* Dynamic Hover Tooltip Box */}
-        {activeItem && hoveredIndex !== null && (
-          <div
-            className="absolute top-2 pointer-events-none transition-all duration-150 z-20"
-            style={{
-              left: `${Math.min(
-                Math.max(
-                  ((padding.left +
-                    (hoveredIndex / Math.max(1, points.length - 1)) *
-                      (plotW - 20)) /
-                    width) *
-                    100,
-                  15
-                ),
-                85
-              )}%`,
-              transform: "translateX(-50%)",
-            }}
-          >
-            <div className="bg-gray-900/95 text-white p-2.5 rounded-xl shadow-xl text-xs space-y-1 backdrop-blur-xs border border-gray-700/60 min-w-[170px]">
-              <div className="flex items-center justify-between border-b border-gray-700/80 pb-1">
-                <span className="font-semibold text-gray-200 text-[11px]">
-                  {activeItem.label}
-                </span>
-                <span className="text-[10px] text-emerald-400 font-mono font-bold">
-                  {activeItem.total} Total
-                </span>
-              </div>
-              <div className="space-y-0.5 text-[11px] text-gray-300">
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Succeeded:</span>
-                  <span className="font-medium text-emerald-300">
-                    {activeItem.succeeded}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Queue / Retry:</span>
-                  <span className="font-medium text-amber-300">
-                    {activeItem.queued + activeItem.retrying}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Failed:</span>
-                  <span className="font-medium text-rose-400 font-bold">
-                    {activeItem.failed}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+      {/* Chart.js Stacked Column Canvas Viewport */}
+      <div className="relative w-full h-48 sm:h-52 mt-2 cursor-pointer">
+        <Bar data={chartData} options={chartOptions} />
       </div>
 
       {/* Balanced 3-Column Summary Footer */}
