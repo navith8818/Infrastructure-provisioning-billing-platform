@@ -19,6 +19,7 @@ import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { InternalServerErrorException } from '@nestjs/common';
 import { OAuth2Client } from 'google-auth-library';
 import { GoogleAuthDto } from './dto/google-auth.dto.js';
@@ -1064,6 +1065,79 @@ export class AuthService {
     return {
       message:
         'Your password has been reset successfully. Please sign in with your new password.',
+    };
+  }
+
+  // ─── AUTHENTICATED CHANGE PASSWORD (SHARED WORKFLOW) ───
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        password: true,
+        status: true,
+        isSuspended: true,
+      },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('User account not found.');
+    }
+
+    if (user.status !== AccountStatus.ACTIVE || user.isSuspended) {
+      throw new ForbiddenException(
+        'Your account is not active. Password changes are not permitted.',
+      );
+    }
+
+    if (!user.password) {
+      throw new BadRequestException(
+        'This account does not have a local password configured. Please use the Forgot Password workflow to set one securely via email verification.',
+      );
+    }
+
+    const isCurrentValid = await bcrypt.compare(
+      dto.currentPassword,
+      user.password,
+    );
+
+    if (!isCurrentValid) {
+      throw new UnauthorizedException('Current password is incorrect.');
+    }
+
+    if (dto.currentPassword === dto.newPassword) {
+      throw new BadRequestException(
+        'New password must be different from your current password.',
+      );
+    }
+
+    const hashedPassword = await bcrypt.hash(dto.newPassword, 12);
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        password: hashedPassword,
+        refreshToken: null,
+      },
+    });
+
+    await this.accessRevocationService.revokeUserAccess(
+      user.id,
+      user.id,
+      'Password changed by user',
+      {
+        actorEmail: user.email,
+        actorRole: user.role,
+        auditAction: 'PASSWORD_CHANGED',
+      },
+    );
+
+    return {
+      message:
+        'Your password has been changed successfully. Please sign in again with your new password.',
+      requiresReLogin: true,
     };
   }
 }

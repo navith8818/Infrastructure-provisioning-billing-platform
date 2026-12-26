@@ -27,6 +27,7 @@ enum AccountStatus {
   DEACTIVATED
   PENDING_VERIFICATION
 }
+
 enum PortalScope {
   CUSTOMER_PORTAL
   ADMIN_PORTAL
@@ -56,40 +57,41 @@ enum PaymentStatus {
 }
 
 model User {
-  id                String           @id @default(uuid())
-  email             String           @unique
-  password          String?          // Nullable for Google-only accounts
-  googleId          String?          @unique
-  firstName         String
-  lastName          String
-  role              Role             @default(CUSTOMER)
-  status            AccountStatus    @default(ACTIVE)
-  isSuspended       Boolean          @default(false) // Preserved & kept in sync with status
-  suspendedAt       DateTime?
-  suspendedReason   String?
-  suspendedById     String?
-  tokenVersion      Int              @default(1)
-  authInvalidatedAt DateTime?
-  lastLoginAt       DateTime?
-  emailVerifiedAt   DateTime?
-  refreshToken      String?          // Preserved legacy column (sessions now tracked in UserSession)
+  id                     String                          @id @default(uuid())
+  email                  String                          @unique
+  password               String?                         // Nullable for Google-only accounts
+  googleId               String?                         @unique
+  firstName              String
+  lastName               String
+  role                   Role                            @default(CUSTOMER)
+  status                 AccountStatus                   @default(ACTIVE)
+  isSuspended            Boolean                         @default(false) // Preserved & kept in sync with status
+  suspendedAt            DateTime?
+  suspendedReason        String?
+  suspendedById          String?
+  tokenVersion           Int                             @default(1)
+  authInvalidatedAt      DateTime?
+  lastLoginAt            DateTime?
+  emailVerifiedAt        DateTime?
+  refreshToken           String?                         // Preserved legacy column (sessions now tracked in UserSession)
 
   // Unified Auth, RBAC & Profile Relations
-  staffProfile      StaffProfile?    @relation("StaffUser")
-  createdStaff      StaffProfile[]   @relation("StaffCreator")
-  customerProfile   CustomerProfile?
-  customerNotes     CustomerNote[]   @relation("CustomerNotes")
-  authoredNotes     CustomerNote[]   @relation("AuthoredCustomerNotes")
-  sessions          UserSession[]
-  userPermissions   UserPermission[]
+  staffProfile           StaffProfile?                   @relation("StaffUser")
+  createdStaff           StaffProfile[]                  @relation("StaffCreator")
+  customerProfile        CustomerProfile?
+  notificationPreference CustomerNotificationPreference?
+  customerNotes          CustomerNote[]                  @relation("CustomerNotes")
+  authoredNotes          CustomerNote[]                  @relation("AuthoredCustomerNotes")
+  sessions               UserSession[]
+  userPermissions        UserPermission[]
 
   // Existing Domain Relations
-  services          HostingService[]
-  invoices          Invoice[]
-  orders            Order[]
-  tickets           SupportTicket[]
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
+  services               HostingService[]
+  invoices               Invoice[]
+  orders                 Order[]
+  tickets                SupportTicket[]
+  createdAt              DateTime                        @default(now())
+  updatedAt              DateTime                        @updatedAt
 
   @@index([role, status])
   @@index([status])
@@ -112,6 +114,7 @@ model StaffProfile {
   @@index([department])
   @@index([isActive])
 }
+
 model CustomerProfile {
   id                  String   @id @default(uuid())
   userId              String   @unique
@@ -138,10 +141,34 @@ model CustomerProfile {
   taxId               String?
   currency            String   @default("USD")
 
+  // Portal Preferences
+  timezone            String   @default("UTC")
+  language            String   @default("en")
+
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
   @@index([country])
+}
+
+model CustomerNotificationPreference {
+  id                       String   @id @default(uuid())
+  userId                   String   @unique
+  user                     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Event-category email preferences (aligned with Module 5 & 6 notification events)
+  emailAccountSecurity     Boolean  @default(true)  // Login & important account changes
+  emailBillingInvoices     Boolean  @default(true)  // Orders, invoices, payment success/failure
+  emailServiceProvisioning Boolean  @default(true)  // Provisioning, activation, suspension
+  emailRenewalReminders    Boolean  @default(true)  // Upcoming service renewals
+  emailSupportTickets      Boolean  @default(true)  // Support ticket replies & status updates
+  emailWeeklyDigest        Boolean  @default(false) // Optional weekly hosting summary
+
+  // Portal in-app bell notifications (used by Module 5 Notification Management)
+  inAppNotifications       Boolean  @default(true)
+
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
 }
 
 model CustomerNote {
@@ -157,6 +184,7 @@ model CustomerNote {
   @@index([customerId, createdAt])
   @@index([authorId])
 }
+
 model Permission {
   id              String           @id @default(uuid())
   key             String           @unique // e.g. "customers.read", "invoices.refund", "servers.manage"
@@ -247,30 +275,31 @@ model PasswordReset {
 }
 
 model HostingPlan {
-  id          String           @id @default(uuid())
-  name        String
-  whmPackage  String           // Matches the exact WHM package name
-  monthlyPrice Decimal         @db.Decimal(10, 2)
-  diskLimitMb Int
-  bwLimitMb   Int
-  services    HostingService[]
-  createdAt   DateTime         @default(now())
+  id           String           @id @default(uuid())
+  name         String
+  whmPackage   String           // Matches the exact WHM package name
+  monthlyPrice Decimal          @db.Decimal(10, 2)
+  diskLimitMb  Int
+  bwLimitMb    Int
+  services     HostingService[]
+  createdAt    DateTime         @default(now())
 }
 
 model HostingService {
-  id              String         @id @default(uuid())
-  userId          String
-  planId          String
-  serverId        String?
-  server          HostingServer? @relation(fields: [serverId], references: [id], onDelete: SetNull)
-  domain          String
-  accountUsername String         @unique
-  status          ServiceStatus  @default(PENDING)
-  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  plan            HostingPlan    @relation(fields: [planId], references: [id])
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  id                String             @id @default(uuid())
+  userId            String
+  planId            String
+  serverId          String?
+  server            HostingServer?     @relation(fields: [serverId], references: [id], onDelete: SetNull)
+  domain            String
+  accountUsername   String             @unique
+  status            ServiceStatus      @default(PENDING)
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan              HostingPlan        @relation(fields: [planId], references: [id])
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
   allocationRecords AllocationRecord[]
+
   @@index([userId, createdAt])
 }
 
@@ -288,6 +317,7 @@ model Invoice {
   transactions       PaymentTransaction[]
   createdAt          DateTime             @default(now())
   updatedAt          DateTime             @updatedAt
+
   @@index([customerId])
   @@index([status])
 }
@@ -298,35 +328,36 @@ enum ProductType {
 }
 
 model PaymentMethod {
-  id             String    @id @default(uuid())
+  id             String   @id @default(uuid())
   customerId     String
-  provider       String    @default("PAYHERE")
-  brand          String    // "visa", "mastercard"
-  last4          String    // "4242"
+  provider       String   @default("PAYHERE")
+  brand          String   // "visa", "mastercard"
+  last4          String   // "4242"
   expMonth       Int
   expYear        Int
   cardholderName String
-  customerToken  String    // Encrypted PayHere customer token
-  isDefault      Boolean   @default(false)
-  createdAt      DateTime  @default(now())
+  customerToken  String   // Encrypted PayHere customer token
+  isDefault      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
   @@index([customerId])
 }
 
 model PaymentTransaction {
-  id                  String          @id @default(uuid())
-  transactionRef      String          @unique // e.g. "TXN-88412"
-  customerId          String
-  invoiceId           String
-  provider            String          @default("PAYHERE")
-  amount              Decimal         @db.Decimal(10, 2)
-  currency            String          @default("USD")
-  status              PaymentStatus   @default(SUCCESSFUL)
-  gatewayPaymentId    String?         // PayHere payment_id
-  refundedAmount      Decimal?        @db.Decimal(10, 2)
-  refundReason        String?
-  refundedAt          DateTime?
-  invoice             Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  createdAt           DateTime        @default(now())
+  id               String        @id @default(uuid())
+  transactionRef   String        @unique // e.g. "TXN-88412"
+  customerId       String
+  invoiceId        String
+  provider         String        @default("PAYHERE")
+  amount           Decimal       @db.Decimal(10, 2)
+  currency         String        @default("USD")
+  status           PaymentStatus @default(SUCCESSFUL)
+  gatewayPaymentId String?       // PayHere payment_id
+  refundedAmount   Decimal?      @db.Decimal(10, 2)
+  refundReason     String?
+  refundedAt       DateTime?
+  invoice          Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  createdAt        DateTime      @default(now())
 
   @@index([customerId])
   @@index([invoiceId])
@@ -334,23 +365,23 @@ model PaymentTransaction {
 }
 
 model HostingProduct {
-  id              String      @id @default(uuid())
-  slug            String      @unique
-  name            String
-  tagline         String
-  type            ProductType @default(SHARED)
-  priceMonthlyLkr Decimal     @db.Decimal(10, 2)
-  priceRenewalUsd Decimal     @db.Decimal(10, 2)
-  cpu             String
-  storage         String
-  domainsAllowed  Int         @default(1)
-  trial           Boolean     @default(false)
-  features        String[]
-  isPopular       Boolean     @default(false)
-  published       Boolean     @default(true)
-  whmPackageName  String?
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  id               String               @id @default(uuid())
+  slug             String               @unique
+  name             String
+  tagline          String
+  type             ProductType          @default(SHARED)
+  priceMonthlyLkr  Decimal              @db.Decimal(10, 2)
+  priceRenewalUsd  Decimal              @db.Decimal(10, 2)
+  cpu              String
+  storage          String
+  domainsAllowed   Int                  @default(1)
+  trial            Boolean              @default(false)
+  features         String[]
+  isPopular        Boolean              @default(false)
+  published        Boolean              @default(true)
+  whmPackageName   String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
   serverGroupLinks ProductServerGroup[]
 
   @@index([slug])
@@ -515,67 +546,67 @@ model AllocationRecord {
 // --- 1. EXTENDED HOSTING SERVER MODEL ---
 
 model HostingServer {
-  id                    String                   @id @default(uuid())
-  name                  String
-  hostname              String                   @unique
-  ipAddress             String?
-  publicIp              String?
-  apiPort               Int                      @default(8083)
-  verifySsl             Boolean                  @default(true)
-  nameservers           String[]                 @default(["ns1.serversalad.com", "ns2.serversalad.com"])
-  defaultPackage        String?                  @default("default")
-  description           String?
-  location              String?
-  operatingSystem       String?
+  id                   String                   @id @default(uuid())
+  name                 String
+  hostname             String                   @unique
+  ipAddress            String?
+  publicIp             String?
+  apiPort              Int                      @default(8083)
+  verifySsl            Boolean                  @default(true)
+  nameservers          String[]                 @default(["ns1.serversalad.com", "ns2.serversalad.com"])
+  defaultPackage       String?                  @default("default")
+  description          String?
+  location             String?
+  operatingSystem      String?
 
   // Provider and infrastructure configuration
-  providerType          ProviderType             @default(HESTIACP)
-  serverType            ServerType               @default(SHARED_HOSTING)
-  panelUrl              String?
-  apiEndpoint           String?
-  panelVersion          String?
+  providerType         ProviderType             @default(HESTIACP)
+  serverType           ServerType               @default(SHARED_HOSTING)
+  panelUrl             String?
+  apiEndpoint          String?
+  panelVersion         String?
 
   // Optional Hypervisor Telemetry (non-secret metadata only in JSON)
-  hypervisorType        HypervisorType           @default(NONE)
-  hypervisorConfig      Json?
+  hypervisorType       HypervisorType           @default(NONE)
+  hypervisorConfig     Json?
 
   // Optional Server Group
-  serverGroupId         String?
-  serverGroup           ServerGroup?             @relation(fields: [serverGroupId], references: [id], onDelete: SetNull)
+  serverGroupId        String?
+  serverGroup          ServerGroup?             @relation(fields: [serverGroupId], references: [id], onDelete: SetNull)
 
   // Configured hardware capacity limits
-  cpuCores              Int?                     @default(8)
-  totalMemoryGB         Float?                   @default(64.0)
-  totalDiskGB           Float?                   @default(1000.0)
-  bandwidthLimitGB      Float?                   @default(10000.0)
-  maxHostingAccounts    Int?                     @default(100)
+  cpuCores             Int?                     @default(8)
+  totalMemoryGB        Float?                   @default(64.0)
+  totalDiskGB          Float?                   @default(1000.0)
+  bandwidthLimitGB     Float?                   @default(10000.0)
+  maxHostingAccounts   Int?                     @default(100)
 
   // Operational and health status
-  status                ServerStatus             @default(ACTIVE)
-  connectionStatus      ConnectionStatus         @default(UNKNOWN)
-  healthStatus          HealthStatus             @default(UNKNOWN)
-  allocationEnabled     Boolean                  @default(true)
-  lastConnectionTestAt  DateTime?
-  lastHealthCheckAt     DateTime?
-  decommissionedAt      DateTime?
+  status               ServerStatus             @default(ACTIVE)
+  connectionStatus     ConnectionStatus         @default(UNKNOWN)
+  healthStatus         HealthStatus             @default(UNKNOWN)
+  allocationEnabled    Boolean                  @default(true)
+  lastConnectionTestAt DateTime?
+  lastHealthCheckAt    DateTime?
+  decommissionedAt     DateTime?
 
   // Preserved legacy fields for backward compatibility
-  accountsCount         Int                      @default(0)
-  accountsLimit         Int                      @default(100)
-  cpuUsagePct           Float                    @default(0.0)
-  ramUsageGb            Float                    @default(0.0)
-  storageUsageGb        Float                    @default(0.0)
+  accountsCount        Int                      @default(0)
+  accountsLimit        Int                      @default(100)
+  cpuUsagePct          Float                    @default(0.0)
+  ramUsageGb           Float                    @default(0.0)
+  storageUsageGb       Float                    @default(0.0)
 
   // Relationships
-  credential            HostingServerCredential?
-  metrics               HostingServerMetric[]
-  syncLogs              HostingServerSyncLog[]
-  services              HostingService[]
-  groupMemberships      ServerGroupMembership[]
-  allocationRecords     AllocationRecord[]
+  credential           HostingServerCredential?
+  metrics              HostingServerMetric[]
+  syncLogs             HostingServerSyncLog[]
+  services             HostingService[]
+  groupMemberships     ServerGroupMembership[]
+  allocationRecords    AllocationRecord[]
 
-  createdAt             DateTime                 @default(now())
-  updatedAt             DateTime                 @updatedAt
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
 
   @@index([status])
   @@index([providerType])
@@ -738,6 +769,15 @@ model PaymentRecord {
 
   @@index([orderId])
   @@index([userId])
+  id          String      @id @default(uuid())
+  orderNumber String      @unique
+  userId      String
+  total       Decimal     @db.Decimal(10, 2)
+  status      OrderStatus @default(AWAITING_PAYMENT)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
   @@index([status])
   @@index([userId, createdAt])
 }
@@ -750,6 +790,7 @@ enum TicketPriority {
   HIGH
   URGENT
 }
+
 enum TicketStatus {
   OPEN
   IN_PROGRESS
@@ -767,6 +808,7 @@ model SupportTicket {
   user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
+
   @@index([status])
   @@index([userId, updatedAt])
 }
@@ -791,5 +833,6 @@ model ProvisioningJob {
   attemptsCount Int                   @default(1)
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
+
   @@index([status])
 }
