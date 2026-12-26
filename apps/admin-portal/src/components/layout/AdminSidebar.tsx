@@ -70,8 +70,8 @@ export const AdminSidebar: React.FC = () => {
           hidden: !hasPermission("customers.read"),
         },
         {
-          label: "Packages",
-          to: "/packages",
+          label: "Products",
+          to: "/products",
           icon: <Package size={18} />,
           hidden: !hasPermission("packages.read"),
         },

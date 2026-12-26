@@ -27,14 +27,61 @@ async function main() {
     console.log(`✅ Default Super Admin seeded: ${adminEmail}`);
   }
 
-  // 2. Seed Shared Web Hosting Product
+    // 2. Seed Product Categories (safe to run multiple times)
+  const sharedCategory = await prisma.productCategory.upsert({
+    where: { slug: 'shared-hosting' },
+    update: {
+      name: 'Shared Hosting',
+      type: 'SHARED_HOSTING',
+      description: 'Managed cPanel/WHM shared web hosting plans for websites and apps.',
+      displayOrder: 0,
+      isActive: true,
+    },
+    create: {
+      name: 'Shared Hosting',
+      slug: 'shared-hosting',
+      type: 'SHARED_HOSTING',
+      description: 'Managed cPanel/WHM shared web hosting plans for websites and apps.',
+      displayOrder: 0,
+      isActive: true,
+    },
+  });
+
+  const vpsCategory = await prisma.productCategory.upsert({
+    where: { slug: 'vps-hosting' },
+    update: {
+      name: 'VPS Hosting',
+      type: 'VPS_HOSTING',
+      description: 'Virtual private servers with dedicated vCPU, RAM, and NVMe storage.',
+      displayOrder: 1,
+      isActive: true,
+    },
+    create: {
+      name: 'VPS Hosting',
+      slug: 'vps-hosting',
+      type: 'VPS_HOSTING',
+      description: 'Virtual private servers with dedicated vCPU, RAM, and NVMe storage.',
+      displayOrder: 1,
+      isActive: true,
+    },
+  });
+  console.log(`✅ Categories seeded: ${sharedCategory.slug}, ${vpsCategory.slug}`);
+
+  // 2b. Seed Shared Web Hosting Product (linked to Shared Hosting category)
   await prisma.hostingProduct.upsert({
     where: { slug: 'web' },
     update: {
       name: 'Shared Web Hosting',
       tagline: 'High-Speed cPanel Shared Hosting',
-      type: 'SHARED' as any,
-      priceMonthlyLkr: 458.00,
+      description: 'High-speed cPanel shared hosting suitable for personal and business websites.',
+      type: 'SHARED',
+      categoryId: sharedCategory.id,
+      status: 'PUBLISHED',
+      visibility: 'PUBLIC',
+      isAvailable: true,
+      published: true,
+      displayOrder: 0,
+      priceMonthlyLkr: 458.0,
       priceRenewalUsd: 2.99,
       cpu: '2x CPU Performance',
       storage: '50 GB SSD Cloud storage',
@@ -47,8 +94,16 @@ async function main() {
       slug: 'web',
       name: 'Shared Web Hosting',
       tagline: 'High-Speed cPanel Shared Hosting',
-      type: 'SHARED' as any,
-      priceMonthlyLkr: 458.00,
+      description: 'High-speed cPanel shared hosting suitable for personal and business websites.',
+      type: 'SHARED',
+      categoryId: sharedCategory.id,
+      status: 'PUBLISHED',
+      visibility: 'PUBLIC',
+      isAvailable: true,
+      published: true,
+      publishedAt: new Date(),
+      displayOrder: 0,
+      priceMonthlyLkr: 458.0,
       priceRenewalUsd: 2.99,
       cpu: '2x CPU Performance',
       storage: '50 GB SSD Cloud storage',
@@ -57,6 +112,20 @@ async function main() {
       isPopular: false,
       features: ['5 Domains', 'cPanel Control Panel', 'Free SSL', 'Daily Backups'],
     },
+  });
+
+  // 2c. Fill in missing category/status for any older existing products
+  await prisma.hostingProduct.updateMany({
+    where: { categoryId: null, type: 'SHARED' },
+    data: { categoryId: sharedCategory.id },
+  });
+  await prisma.hostingProduct.updateMany({
+    where: { categoryId: null, type: 'VPS' },
+    data: { categoryId: vpsCategory.id },
+  });
+  await prisma.hostingProduct.updateMany({
+    where: { published: true, status: 'DRAFT' },
+    data: { status: 'PUBLISHED', isAvailable: true, publishedAt: new Date() },
   });
 
   // 3. Seed Real Hosting Server (London Cluster Node 1)

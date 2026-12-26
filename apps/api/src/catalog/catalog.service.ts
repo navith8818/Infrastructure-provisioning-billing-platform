@@ -9,8 +9,12 @@ export class CatalogService {
 
   async getProducts() {
     const products = await this.prisma.hostingProduct.findMany({
-      where: { published: true },
-      orderBy: { priceMonthlyLkr: 'asc' },
+      where: {
+        status: 'PUBLISHED',
+        published: true,
+        visibility: 'PUBLIC',
+      },
+      orderBy: [{ displayOrder: 'asc' }, { priceMonthlyLkr: 'asc' }],
     });
 
     return products.map((p) => ({
@@ -26,12 +30,18 @@ export class CatalogService {
       trial: p.trial,
       features: p.features,
       isPopular: p.isPopular,
+      isAvailable: p.isAvailable,
     }));
   }
 
   async getProductBySlug(slug: string) {
-    const product = await this.prisma.hostingProduct.findUnique({
-      where: { slug },
+    const product = await this.prisma.hostingProduct.findFirst({
+      where: {
+        slug,
+        status: 'PUBLISHED',
+        published: true,
+        visibility: { in: ['PUBLIC', 'UNLISTED'] },
+      },
     });
     if (!product) throw new NotFoundException(`Product ${slug} not found`);
 
@@ -48,6 +58,7 @@ export class CatalogService {
       trial: product.trial,
       features: product.features,
       isPopular: product.isPopular,
+      isAvailable: product.isAvailable,
     };
   }
 
