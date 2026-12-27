@@ -1,4 +1,4 @@
-# Server Salad
+# Skenza
 
 > **Infrastructure Provisioning & Billing Platform** — From plan selection to a live server, managed in one unified system.
 
