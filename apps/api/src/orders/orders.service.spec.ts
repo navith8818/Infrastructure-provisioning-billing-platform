@@ -4,7 +4,12 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { OrderStatus, ProductType } from '@prisma/client';
+import {
+  OrderStatus,
+  ProductStatus,
+  ProductType,
+  ProductVisibility,
+} from '@prisma/client';
 import { OrdersService } from './orders.service.js';
 
 describe('OrdersService (validation, idempotency & payment guards)', () => {
@@ -13,12 +18,16 @@ describe('OrdersService (validation, idempotency & payment guards)', () => {
   let paymentRegistry: any;
   let service: OrdersService;
 
-  const publishedProduct = {
+    const publishedProduct = {
     id: 'p1',
-    slug: 'vps',
-    name: 'VPS Hosting',
+    slug: 'vps-starter',
+    name: 'VPS Starter',
     tagline: 'Pro Dedicated',
     type: ProductType.VPS,
+    status: ProductStatus.PUBLISHED,
+    visibility: ProductVisibility.PUBLIC,
+    isAvailable: true,
+    category: { isActive: true },
     priceMonthlyLkr: 2450,
     priceRenewalUsd: 12,
     cpu: '2 vCPU',

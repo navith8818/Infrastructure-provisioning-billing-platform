@@ -1,30 +1,42 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect, useRef } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
-import { X, Check, ArrowLeft, ArrowRight, Layers, AlertCircle, ShoppingCart } from 'lucide-react';
-import { useOrder } from '@/context/OrderContext';
+import React, { useState, useEffect, useRef } from "react";
+import { useRouter, usePathname } from "next/navigation";
+import {
+  X,
+  Check,
+  ArrowLeft,
+  ArrowRight,
+  Layers,
+  AlertCircle,
+  ShoppingCart,
+} from "lucide-react";
+import { useOrder } from "@/context/OrderContext";
 
 const STEPS = [
-  { id: 'setup', label: 'Get started', path: '/order/setup' },
-  { id: 'domain', label: 'Domain', path: '/order/domain' },
-  { id: 'email', label: 'Email', path: '/order/email' },
-  { id: 'backup', label: 'Auto backup', path: '/order/backup' },
-  { id: 'review', label: 'Review', path: '/order/review' },
+  { id: "setup", label: "Get started", path: "/order/setup" },
+  { id: "domain", label: "Domain", path: "/order/domain" },
+  { id: "email", label: "Email", path: "/order/email" },
+  { id: "backup", label: "Auto backup", path: "/order/backup" },
+  { id: "review", label: "Review", path: "/order/review" },
 ];
 
-export default function OrderLayout({ children }: { children: React.ReactNode }) {
+export default function OrderLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const { order, isHydrated, restoreCart } = useOrder();
-  const [navError, setNavError] = useState<string>('');
+  const [navError, setNavError] = useState<string>("");
   const [isNavigating, setIsNavigating] = useState(false);
   const navLockRef = useRef(false);
 
   const isStandaloneOrderRoute =
-    pathname.startsWith('/order/cart') ||
-    pathname.startsWith('/order/checkout') ||
-    pathname.startsWith('/order/confirmation');
+    pathname.startsWith("/order/cart") ||
+    pathname.startsWith("/order/checkout") ||
+    pathname.startsWith("/order/confirmation");
 
   const currentIdx = STEPS.findIndex((s) => pathname.includes(s.id));
   const isFirstStep = currentIdx <= 0;
@@ -32,7 +44,7 @@ export default function OrderLayout({ children }: { children: React.ReactNode })
 
   // Release navigation lock and clear stale validation errors whenever step changes
   useEffect(() => {
-    setNavError('');
+    setNavError("");
     setIsNavigating(false);
     navLockRef.current = false;
   }, [pathname]);
@@ -42,16 +54,54 @@ export default function OrderLayout({ children }: { children: React.ReactNode })
     return <>{children}</>;
   }
 
+  if (!isHydrated) {
+    return (
+      <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 text-white">
+        <span className="text-sm text-white/60">
+          Loading your selected plan...
+        </span>
+      </div>
+    );
+  }
+
+  if (!order.plan) {
+    return (
+      <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 text-white">
+        <div className="max-w-md w-full rounded-3xl bg-[#0e0e11] border border-white/10 p-8 text-center space-y-5">
+          <AlertCircle size={32} className="mx-auto text-rose-400" />
+          <div className="space-y-2">
+            <h2 className="text-xl font-bold text-white">
+              No hosting plan selected
+            </h2>
+            <p className="text-sm text-white/60">
+              Please select a live Web Hosting or VPS plan before starting
+              setup.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => router.push("/pricing")}
+            className="w-full py-3 rounded-full bg-[#F57E20] hover:bg-[#E06C12] text-sm font-bold text-white cursor-pointer transition-colors"
+          >
+            Choose a Plan
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const selectedPlan = order.plan;
+
   const validateCurrentStep = (): string | null => {
     if (currentIdx === 0) {
-      if (order.setupMode === 'migrate') {
-        const sourceUrl = order.migrationDetails?.sourceUrl?.trim() || '';
-        const host = order.migrationDetails?.cpanelUser?.trim() || '';
+      if (order.setupMode === "migrate") {
+        const sourceUrl = order.migrationDetails?.sourceUrl?.trim() || "";
+        const host = order.migrationDetails?.cpanelUser?.trim() || "";
         if (!sourceUrl) {
-          return 'Please enter your current website URL to proceed with migration.';
+          return "Please enter your current website URL to proceed with migration.";
         }
         if (!host) {
-          return 'Please enter your current host or control panel name.';
+          return "Please enter your current host or control panel name.";
         }
       }
       return null;
@@ -59,7 +109,7 @@ export default function OrderLayout({ children }: { children: React.ReactNode })
 
     if (currentIdx === 1) {
       if (!order.domains || order.domains.length === 0) {
-        return 'Please connect or register at least one domain before continuing.';
+        return "Please connect or register at least one domain before continuing.";
       }
       return null;
     }
@@ -70,17 +120,17 @@ export default function OrderLayout({ children }: { children: React.ReactNode })
         order.domains.length > 0 &&
         !order.selectedEmailPlan.assignedDomain
       ) {
-        return 'Please assign your selected email plan to a connected domain.';
+        return "Please assign your selected email plan to a connected domain.";
       }
       return null;
     }
 
     if (currentIdx === STEPS.length - 1) {
       if (!order.plan?.id) {
-        return 'No hosting plan selected. Please select a plan from the pricing page.';
+        return "No hosting plan selected. Please select a plan from the pricing page.";
       }
       if (!order.domains || order.domains.length === 0) {
-        return 'At least one domain is required before proceeding to your cart.';
+        return "At least one domain is required before proceeding to your cart.";
       }
       return null;
     }
@@ -92,7 +142,7 @@ export default function OrderLayout({ children }: { children: React.ReactNode })
     if (isFirstStep || navLockRef.current) return;
     navLockRef.current = true;
     setIsNavigating(true);
-    setNavError('');
+    setNavError("");
     router.push(STEPS[currentIdx - 1].path);
   };
 
@@ -107,20 +157,20 @@ export default function OrderLayout({ children }: { children: React.ReactNode })
 
     navLockRef.current = true;
     setIsNavigating(true);
-    setNavError('');
+    setNavError("");
 
     if (currentIdx < STEPS.length - 1) {
       router.push(STEPS[currentIdx + 1].path);
     } else {
       restoreCart();
-      router.push('/order/cart');
+      router.push("/order/cart");
     }
   };
 
   const handleExitToHome = () => {
     if (navLockRef.current) return;
     navLockRef.current = true;
-    router.push('/');
+    router.push("/");
   };
 
   return (
@@ -139,7 +189,7 @@ export default function OrderLayout({ children }: { children: React.ReactNode })
             <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs">
               <Layers size={14} className="text-[#F57E20]" />
               <span className="font-semibold text-white">
-                {isHydrated ? order.plan.name : 'Loading...'}
+                {isHydrated ? selectedPlan.name : "Loading..."}
               </span>
               <span className="text-white/40 capitalize">
                 · {order.billingCycle}
@@ -168,9 +218,11 @@ export default function OrderLayout({ children }: { children: React.ReactNode })
                   <Layers size={20} />
                 </div>
                 <div>
-                  <h4 className="font-bold text-white text-[15px]">{order.plan.name}</h4>
+                  <h4 className="font-bold text-white text-[15px]">
+                    {selectedPlan.name}
+                  </h4>
                   <span className="text-xs text-white/40 block mt-0.5">
-                    {order.plan.tagline}
+                    {selectedPlan.tagline}
                   </span>
                   <span className="text-[11px] text-[#F57E20] font-medium block mt-1 capitalize">
                     {order.billingCycle} billing
@@ -198,22 +250,24 @@ export default function OrderLayout({ children }: { children: React.ReactNode })
                           router.push(step.path);
                         }
                       }}
-                      aria-current={isCurrent ? 'step' : undefined}
-                      className={`w-full text-left flex items-start gap-3.5 group focus:outline-none ${isClickable
-                          ? 'cursor-pointer'
+                      aria-current={isCurrent ? "step" : undefined}
+                      className={`w-full text-left flex items-start gap-3.5 group focus:outline-none ${
+                        isClickable
+                          ? "cursor-pointer"
                           : isCurrent
-                            ? 'cursor-default'
-                            : 'cursor-not-allowed opacity-45'
-                        }`}
+                            ? "cursor-default"
+                            : "cursor-not-allowed opacity-45"
+                      }`}
                     >
                       <div className="flex flex-col items-center flex-shrink-0">
                         <div
-                          className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 z-10 ${isCurrent
-                              ? 'bg-[#F57E20] text-white shadow-lg shadow-[#F57E20]/30'
+                          className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 z-10 ${
+                            isCurrent
+                              ? "bg-[#F57E20] text-white shadow-lg shadow-[#F57E20]/30"
                               : isCompleted
-                                ? 'bg-[#18110b] text-[#F57E20] border border-[#F57E20]/60'
-                                : 'bg-[#141418] text-white/40 border border-white/10'
-                            }`}
+                                ? "bg-[#18110b] text-[#F57E20] border border-[#F57E20]/60"
+                                : "bg-[#141418] text-white/40 border border-white/10"
+                          }`}
                         >
                           {isCompleted ? (
                             <Check size={14} className="stroke-[3]" />
@@ -223,20 +277,22 @@ export default function OrderLayout({ children }: { children: React.ReactNode })
                         </div>
                         {!isLast && (
                           <div
-                            className={`w-[2px] h-4 my-0.5 rounded-full transition-colors duration-300 ${idx < currentIdx ? 'bg-[#F57E20]' : 'bg-white/10'
-                              }`}
+                            className={`w-[2px] h-4 my-0.5 rounded-full transition-colors duration-300 ${
+                              idx < currentIdx ? "bg-[#F57E20]" : "bg-white/10"
+                            }`}
                           />
                         )}
                       </div>
 
                       <div className="pt-1.5 flex flex-col">
                         <span
-                          className={`text-[14px] font-semibold transition-colors leading-tight ${isCurrent
-                              ? 'text-white'
+                          className={`text-[14px] font-semibold transition-colors leading-tight ${
+                            isCurrent
+                              ? "text-white"
                               : isCompleted
-                                ? 'text-white/80 group-hover:text-white'
-                                : 'text-white/40'
-                            }`}
+                                ? "text-white/80 group-hover:text-white"
+                                : "text-white/40"
+                          }`}
                         >
                           {step.label}
                         </span>
@@ -253,7 +309,9 @@ export default function OrderLayout({ children }: { children: React.ReactNode })
             </div>
 
             <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 text-xs text-white/50">
-              <span className="text-white font-medium block mb-1">Need setup assistance?</span>
+              <span className="text-white font-medium block mb-1">
+                Need setup assistance?
+              </span>
               24/7 technical concierge available.
             </div>
           </aside>
@@ -261,10 +319,12 @@ export default function OrderLayout({ children }: { children: React.ReactNode })
           {/* Mobile compact step bar */}
           <div className="md:hidden px-5 py-3 border-b border-white/5 bg-[#0b0b0e] flex items-center justify-between text-xs">
             <span className="font-semibold text-white">
-              Step {currentIdx + 1} of {STEPS.length}:{' '}
+              Step {currentIdx + 1} of {STEPS.length}:{" "}
               <span className="text-[#F57E20]">{STEPS[currentIdx]?.label}</span>
             </span>
-            <span className="text-white/50 capitalize">{order.billingCycle}</span>
+            <span className="text-white/50 capitalize">
+              {order.billingCycle}
+            </span>
           </div>
 
           <main className="flex-1 overflow-y-auto p-5 sm:p-10 flex flex-col justify-between">
@@ -301,7 +361,7 @@ export default function OrderLayout({ children }: { children: React.ReactNode })
             <div className="hidden lg:flex items-center gap-2 text-xs truncate">
               <span className="text-white/60">Configuring:</span>
               <span className="bg-white/5 text-white font-medium px-2.5 py-0.5 rounded-full border border-white/10">
-                1 {order.plan.name}
+                1 {selectedPlan.name}
               </span>
               {order.domains.map((d, i) => (
                 <span
@@ -333,11 +393,11 @@ export default function OrderLayout({ children }: { children: React.ReactNode })
             {isFinalStep ? (
               <>
                 <ShoppingCart size={16} />
-                <span>{isNavigating ? 'Opening Cart...' : 'Checkout'}</span>
+                <span>{isNavigating ? "Opening Cart..." : "Checkout"}</span>
               </>
             ) : (
               <>
-                <span>{isNavigating ? 'Please wait...' : 'Continue'}</span>
+                <span>{isNavigating ? "Please wait..." : "Continue"}</span>
                 <ArrowRight size={16} />
               </>
             )}

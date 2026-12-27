@@ -1,21 +1,29 @@
-'use client';
+"use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+} from "react";
 import {
   BillingCycle,
   HostingProduct,
   OrderState,
   DomainItem,
   EmailPlan,
-} from '@/types/order';
+} from "@/types/order";
 
 interface OrderContextType {
   order: OrderState;
   isHydrated: boolean;
   selectPlan: (plan: HostingProduct, billingCycle?: BillingCycle) => void;
   setBillingCycle: (cycle: BillingCycle) => void;
-  setSetupMode: (mode: 'new' | 'migrate') => void;
-  setMigrationDetails: (details: Partial<OrderState['migrationDetails']>) => void;
+  setSetupMode: (mode: "new" | "migrate") => void;
+  setMigrationDetails: (
+    details: Partial<OrderState["migrationDetails"]>,
+  ) => void;
   addDomain: (domain: DomainItem) => void;
   removeDomain: (domainName: string) => void;
   clearDomains: () => void;
@@ -29,31 +37,17 @@ interface OrderContextType {
   resetAfterConfirmation: () => void;
 }
 
-const STORAGE_KEY = 'server_salad_order';
-
-const DEFAULT_PLAN: HostingProduct = {
-  id: 'web',
-  name: 'Shared Web Hosting',
-  tagline: 'High-Speed cPanel Shared Hosting',
-  type: 'SHARED',
-  priceMonthlyLkr: 458,
-  priceRenewalUsd: 2.99,
-  cpu: '2x CPU Performance',
-  storage: '50 GB SSD Cloud storage',
-  domainsAllowed: 5,
-  trial: true,
-  features: [],
-};
+const STORAGE_KEY = "server_salad_order";
 
 const INITIAL_ORDER: OrderState = {
-  plan: DEFAULT_PLAN,
-  billingCycle: 'monthly',
-  setupMode: 'new',
-  migrationDetails: { sourceUrl: '', cpanelUser: '', notes: '' },
+  plan: null,
+  billingCycle: "monthly",
+  setupMode: "new",
+  migrationDetails: { sourceUrl: "", cpanelUser: "", notes: "" },
   domains: [],
   selectedEmailPlan: null,
   includeAutoBackup: true,
-  promoCode: '',
+  promoCode: "",
   cartCleared: false,
   lastValidatedTotal: null,
   activeOrderId: null,
@@ -73,8 +67,8 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
         setOrder({
           ...INITIAL_ORDER,
           ...parsed,
-          plan: parsed.plan ?? DEFAULT_PLAN,
-          billingCycle: parsed.billingCycle === 'annual' ? 'annual' : 'monthly',
+          plan: parsed.plan ?? null,
+          billingCycle: parsed.billingCycle === "annual" ? "annual" : "monthly",
           migrationDetails: {
             ...INITIAL_ORDER.migrationDetails,
             ...(parsed.migrationDetails ?? {}),
@@ -106,7 +100,7 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       persist((prev) => ({
         ...prev,
         plan,
-        billingCycle: billingCycle ?? prev.billingCycle ?? 'monthly',
+        billingCycle: billingCycle ?? prev.billingCycle ?? "monthly",
         domains: [],
         selectedEmailPlan: null,
         cartCleared: false,
@@ -130,14 +124,14 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
   );
 
   const setSetupMode = useCallback(
-    (setupMode: 'new' | 'migrate') => {
+    (setupMode: "new" | "migrate") => {
       persist((prev) => ({ ...prev, setupMode, cartCleared: false }));
     },
     [persist],
   );
 
   const setMigrationDetails = useCallback(
-    (details: Partial<OrderState['migrationDetails']>) => {
+    (details: Partial<OrderState["migrationDetails"]>) => {
       persist((prev) => ({
         ...prev,
         migrationDetails: { ...prev.migrationDetails, ...details },
@@ -166,7 +160,9 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
   const removeDomain = useCallback(
     (domainName: string) => {
       persist((prev) => {
-        const updatedDomains = prev.domains.filter((d) => d.name !== domainName);
+        const updatedDomains = prev.domains.filter(
+          (d) => d.name !== domainName,
+        );
         let updatedEmail = prev.selectedEmailPlan;
         if (updatedEmail?.assignedDomain === domainName) {
           updatedEmail = {
@@ -292,6 +288,7 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
 
 export function useOrder() {
   const context = useContext(OrderContext);
-  if (!context) throw new Error('useOrder must be used within an OrderProvider');
+  if (!context)
+    throw new Error("useOrder must be used within an OrderProvider");
   return context;
 }

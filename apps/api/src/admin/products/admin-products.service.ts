@@ -4,11 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  Prisma,
-  ProductStatus,
-  ProductVisibility,
-} from '@prisma/client';
+import { Prisma, ProductStatus, ProductVisibility } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthContext } from '../../authorization/auth-context.interface.js';
 import {
@@ -122,6 +118,8 @@ export class AdminProductsService {
     description: string | null;
     tagline: string;
     category: { isActive: boolean } | null;
+    trial?: boolean;
+    priceMonthlyLkr?: Prisma.Decimal | number | string;
   }) {
     if (!product.name?.trim()) {
       throw new BadRequestException('Product name is required to publish');
@@ -136,8 +134,12 @@ export class AdminProductsService {
         'An active hosting category is required before publishing',
       );
     }
+    if (!product.trial && Number(product.priceMonthlyLkr ?? 0) <= 0) {
+      throw new BadRequestException(
+        'A monthly price greater than 0 is required before publishing (unless Trial is enabled).',
+      );
+    }
   }
-
   private async generateUniqueCopySlug(
     tx: Prisma.TransactionClient,
     baseSlug: string,
@@ -233,7 +235,13 @@ export class AdminProductsService {
         orderBy,
         include: {
           category: {
-            select: { id: true, name: true, slug: true, type: true, isActive: true },
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              type: true,
+              isActive: true,
+            },
           },
           _count: {
             select: { serverGroupLinks: true },
@@ -335,8 +343,12 @@ export class AdminProductsService {
       archivedAt: product.archivedAt,
       createdAt: product.createdAt,
       updatedAt: product.updatedAt,
-      createdBy: product.createdById ? actorMap.get(product.createdById) ?? null : null,
-      updatedBy: product.updatedById ? actorMap.get(product.updatedById) ?? null : null,
+      createdBy: product.createdById
+        ? (actorMap.get(product.createdById) ?? null)
+        : null,
+      updatedBy: product.updatedById
+        ? (actorMap.get(product.updatedById) ?? null)
+        : null,
       legacySummary: {
         priceMonthlyLkr: Number(product.priceMonthlyLkr),
         priceRenewalUsd: Number(product.priceRenewalUsd),
@@ -390,6 +402,8 @@ export class AdminProductsService {
             description: dto.description ?? null,
             tagline: dto.tagline ?? '',
             category,
+            trial: dto.trial ?? false,
+            priceMonthlyLkr: dto.priceMonthlyLkr ?? 0,
           });
         }
 
@@ -400,6 +414,10 @@ export class AdminProductsService {
           });
           displayOrder = (maxOrder._max.displayOrder ?? -1) + 1;
         }
+
+        const normalizedFeatures = Array.isArray(dto.features)
+          ? dto.features.map((f) => f.trim()).filter(Boolean)
+          : [];
 
         const created = await tx.hostingProduct.create({
           data: {
@@ -416,6 +434,15 @@ export class AdminProductsService {
             visibility: dto.visibility ?? ProductVisibility.PUBLIC,
             isAvailable: dto.isAvailable ?? false,
             displayOrder,
+            priceMonthlyLkr: dto.priceMonthlyLkr ?? 0,
+            priceRenewalUsd: dto.priceRenewalUsd ?? 0,
+            cpu: dto.cpu ?? '',
+            storage: dto.storage ?? '',
+            domainsAllowed: dto.domainsAllowed ?? 1,
+            features: normalizedFeatures,
+            isPopular: dto.isPopular ?? false,
+            trial: dto.trial ?? false,
+            whmPackageName: dto.whmPackageName || null,
             createdById: actor.userId,
             updatedById: actor.userId,
           },
@@ -528,6 +555,86 @@ export class AdminProductsService {
             from: existing.displayOrder,
             to: dto.displayOrder,
           };
+        }
+
+        if (
+          dto.priceMonthlyLkr !== undefined &&
+          dto.priceMonthlyLkr !== Number(existing.priceMonthlyLkr)
+        ) {
+          data.priceMonthlyLkr = dto.priceMonthlyLkr;
+          changedFields.priceMonthlyLkr = {
+            from: Number(existing.priceMonthlyLkr),
+            to: dto.priceMonthlyLkr,
+          };
+        }
+        if (
+          dto.priceRenewalUsd !== undefined &&
+          dto.priceRenewalUsd !== Number(existing.priceRenewalUsd)
+        ) {
+          data.priceRenewalUsd = dto.priceRenewalUsd;
+          changedFields.priceRenewalUsd = {
+            from: Number(existing.priceRenewalUsd),
+            to: dto.priceRenewalUsd,
+          };
+        }
+        if (dto.cpu !== undefined && dto.cpu !== existing.cpu) {
+          data.cpu = dto.cpu;
+          changedFields.cpu = { from: existing.cpu, to: dto.cpu };
+        }
+        if (dto.storage !== undefined && dto.storage !== existing.storage) {
+          data.storage = dto.storage;
+          changedFields.storage = { from: existing.storage, to: dto.storage };
+        }
+        if (
+          dto.domainsAllowed !== undefined &&
+          dto.domainsAllowed !== existing.domainsAllowed
+        ) {
+          data.domainsAllowed = dto.domainsAllowed;
+          changedFields.domainsAllowed = {
+            from: existing.domainsAllowed,
+            to: dto.domainsAllowed,
+          };
+        }
+        if (dto.features !== undefined) {
+          const cleaned = dto.features.map((f) => f.trim()).filter(Boolean);
+          data.features = cleaned;
+          changedFields.features = { count: cleaned.length };
+        }
+        if (
+          dto.isPopular !== undefined &&
+          dto.isPopular !== existing.isPopular
+        ) {
+          data.isPopular = dto.isPopular;
+          changedFields.isPopular = {
+            from: existing.isPopular,
+            to: dto.isPopular,
+          };
+        }
+        if (dto.trial !== undefined && dto.trial !== existing.trial) {
+          data.trial = dto.trial;
+          changedFields.trial = { from: existing.trial, to: dto.trial };
+        }
+        if (
+          dto.whmPackageName !== undefined &&
+          (dto.whmPackageName || null) !== existing.whmPackageName
+        ) {
+          data.whmPackageName = dto.whmPackageName || null;
+          changedFields.whmPackageName = {
+            from: existing.whmPackageName,
+            to: dto.whmPackageName || null,
+          };
+        }
+
+        // Prevent editing a PUBLISHED product down to LKR 0 unless Trial is enabled
+        if (existing.status === ProductStatus.PUBLISHED) {
+          const effectiveTrial = dto.trial ?? existing.trial;
+          const effectivePrice =
+            dto.priceMonthlyLkr ?? Number(existing.priceMonthlyLkr);
+          if (!effectiveTrial && effectivePrice <= 0) {
+            throw new BadRequestException(
+              'Published non-trial products must have a monthly price greater than 0.',
+            );
+          }
         }
 
         const updated = await tx.hostingProduct.update({
@@ -821,6 +928,15 @@ export class AdminProductsService {
           throw new ConflictException(
             eligibility.reason ||
               'This product cannot be deleted because it is linked to existing orders, invoices, or hosting services. Archive it instead.',
+          );
+        }
+
+        const linkedOrdersCount = await tx.order.count({
+          where: { productSlug: existing.slug },
+        });
+        if (linkedOrdersCount > 0) {
+          throw new ConflictException(
+            `This product cannot be deleted because ${linkedOrdersCount} order(s) reference it. Archive it instead.`,
           );
         }
 

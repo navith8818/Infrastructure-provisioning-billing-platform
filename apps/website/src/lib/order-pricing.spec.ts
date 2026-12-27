@@ -1,21 +1,23 @@
 import { describe, it, expect } from 'vitest';
 import { calculateOrderPreview } from './order-pricing';
-import type { OrderState } from '@/types/order';
+import type { HostingProduct, OrderState } from '@/types/order';
+
+const basePlan: HostingProduct = {
+  id: 'vps-starter',
+  name: 'VPS Starter',
+  tagline: 'Pro Dedicated',
+  type: 'VPS',
+  priceMonthlyLkr: 2450,
+  priceRenewalUsd: 12,
+  cpu: '2 vCPU',
+  storage: '50 GB NVMe',
+  domainsAllowed: 2,
+  trial: false,
+  features: [],
+};
 
 const baseOrder: OrderState = {
-  plan: {
-    id: 'vps',
-    name: 'VPS Hosting',
-    tagline: 'Pro Dedicated',
-    type: 'VPS',
-    priceMonthlyLkr: 2450,
-    priceRenewalUsd: 12,
-    cpu: '2 vCPU',
-    storage: '50 GB NVMe',
-    domainsAllowed: 2,
-    trial: false,
-    features: [],
-  },
+  plan: basePlan,
   billingCycle: 'monthly',
   setupMode: 'new',
   migrationDetails: { sourceUrl: '', cpanelUser: '', notes: '' },
@@ -43,7 +45,7 @@ describe('calculateOrderPreview', () => {
   it('safely clamps negative or non-finite prices to 0', () => {
     const res = calculateOrderPreview({
       ...baseOrder,
-      plan: { ...baseOrder.plan, priceMonthlyLkr: -500 },
+      plan: { ...basePlan, priceMonthlyLkr: -500 },
       domains: [],
     });
     expect(res.planTotal).toBe(0);

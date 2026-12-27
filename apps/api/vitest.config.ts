@@ -6,8 +6,9 @@ export default defineConfig({
   // added by `nest g library`.
   plugins: [tsconfigPaths()],
   test: {
-    globals: true,
-    root: './',
-    include: ['**/*.spec.ts'],
-  },
+  globals: true,
+  root: './',
+  include: ['src/**/*.spec.ts'],
+  exclude: ['dist/**', 'node_modules/**'],
+},
 });

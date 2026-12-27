@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CheckoutPaymentStatus, OrderStatus, Prisma } from '@prisma/client';
+import { CheckoutPaymentStatus, OrderStatus, ProductStatus, ProductVisibility, Prisma } from '@prisma/client';
 import crypto from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
@@ -70,11 +70,24 @@ export class OrdersService {
     const productSlug = dto.productSlug.trim().toLowerCase();
     const product = await this.prisma.hostingProduct.findUnique({
       where: { slug: productSlug },
+      include: { category: { select: { isActive: true } } },
     });
 
-    if (!product || !product.published) {
+    if (
+      !product ||
+      !product.published ||
+      product.status !== ProductStatus.PUBLISHED ||
+      product.visibility === ProductVisibility.INTERNAL ||
+      (product.category && !product.category.isActive)
+    ) {
       throw new NotFoundException(
-        'The selected hosting product is currently unavailable or unpublished.',
+        'The selected hosting product is currently unavailable.',
+      );
+    }
+
+    if (!product.isAvailable) {
+      throw new BadRequestException(
+        'The selected hosting product is temporarily disabled for new orders.',
       );
     }
 
@@ -100,7 +113,8 @@ export class OrdersService {
         );
       }
 
-      const assigned = dto.emailPlan.assignedDomain?.trim().toLowerCase() || null;
+      const assigned =
+        dto.emailPlan.assignedDomain?.trim().toLowerCase() || null;
       const validAssigned =
         assigned && normalizedDomains.some((d) => d.name === assigned)
           ? assigned
@@ -304,7 +318,10 @@ export class OrdersService {
           where: { idempotencyKey: dto.idempotencyKey },
         });
         if (existingPayment) {
-          if (existingPayment.orderId !== order.id || existingPayment.userId !== userId) {
+          if (
+            existingPayment.orderId !== order.id ||
+            existingPayment.userId !== userId
+          ) {
             throw new ConflictException('Idempotency key is already in use.');
           }
           return {
@@ -479,7 +496,8 @@ export class OrdersService {
       billingCycle: order.billingCycle,
       setupMode: order.setupMode,
       currency: order.currency,
-      subtotal: order.subtotal !== null ? Number(order.subtotal) : Number(order.total),
+      subtotal:
+        order.subtotal !== null ? Number(order.subtotal) : Number(order.total),
       setupFee: Number(order.setupFee),
       taxAmount: Number(order.taxAmount),
       discountAmount: Number(order.discountAmount),
@@ -493,7 +511,9 @@ export class OrdersService {
       provisioningStatus: order.provisioningStatus,
       createdAt: order.createdAt,
       updatedAt: order.updatedAt,
-      payments: (order.payments ?? []).map((p) => this.formatPaymentResponse(p)),
+      payments: (order.payments ?? []).map((p) =>
+        this.formatPaymentResponse(p),
+      ),
     };
   }
 }

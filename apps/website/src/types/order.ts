@@ -11,6 +11,7 @@ export interface HostingProduct {
   storage: string;
   domainsAllowed: number;
   trial: boolean;
+  isAvailable?: boolean;
   features: string[];
   isPopular?: boolean;
 }
@@ -22,7 +23,7 @@ export interface MigrationDetails {
 }
 
 export interface OrderState {
-  plan: HostingProduct;
+  plan: HostingProduct | null;
   billingCycle: BillingCycle;
   setupMode: 'new' | 'migrate';
   migrationDetails: MigrationDetails;

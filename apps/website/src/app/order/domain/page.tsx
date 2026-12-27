@@ -8,13 +8,17 @@ import { DomainCheckResponse, DomainItem } from '@/types/order';
 
 export default function DomainPage() {
   const { order, addDomain, removeDomain, clearDomains } = useOrder();
-  const domains = order?.domains ?? [];
-  const allowed = order?.plan?.domainsAllowed ?? 1;
-  const slotsAvailable = allowed - domains.length;
   const [showAddForm, setShowAddForm] = useState(false);
   const [domainInput, setDomainInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const plan = order.plan;
+  if (!plan) return null;
+
+  const domains = order.domains ?? [];
+  const allowed = plan.domainsAllowed;
+  const slotsAvailable = allowed - domains.length;
 
   const handleAddDomain = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,7 +41,7 @@ export default function DomainPage() {
     }
 
     if (slotsAvailable <= 0) {
-      setError(`Your plan allows up to ${order.plan.domainsAllowed} domains. Upgrade to add more.`);
+      setError(`Your plan allows up to ${plan.domainsAllowed} domains. Upgrade to add more.`);
       return;
     }
 
@@ -75,7 +79,7 @@ export default function DomainPage() {
       <div>
         <span className="text-xs font-bold uppercase tracking-widest text-[#F57E20]">Step 2: Domain</span>
         <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight mt-2 mb-3">
-          Connect domains to {order.plan.name}
+          Connect domains to {plan.name}
         </h2>
         <p className="text-white/60 text-sm leading-relaxed max-w-xl">
           Connect a domain you already own via nameservers, or register a new one to bind with your fresh hosting container.
@@ -107,7 +111,10 @@ export default function DomainPage() {
                 <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-white/60">
                   <Globe size={18} />
                 </div>
-                <div>
+                                <div>
+                  <span className="text-sm font-bold text-white block">
+                    {dom.name}
+                  </span>
                   <span className="text-xs text-white/40 block mt-0.5">
                     {dom.type === 'external'
                       ? 'Point DNS nameservers to ns1.serversalad.com & ns2.serversalad.com'
@@ -198,7 +205,7 @@ export default function DomainPage() {
         {/* Plan Capacity Footnote */}
         <div className="pt-2 flex items-center justify-between text-xs text-white/40">
           <span>
-            {slotsAvailable} of {order.plan.domainsAllowed} domain slots available on your plan.
+            {slotsAvailable} of {plan.domainsAllowed} domain slots available on your plan.
           </span>
           {slotsAvailable <= 0 && (
             <span className="text-[#F57E20] font-medium">Domain limit reached</span>

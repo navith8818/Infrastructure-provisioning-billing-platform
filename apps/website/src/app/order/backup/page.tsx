@@ -7,6 +7,7 @@ import { useOrder } from '@/context/OrderContext';
 export default function BackupPage() {
     const { order, toggleAutoBackup } = useOrder();
     const isEnabled = order.includeAutoBackup ?? true;
+    if (!order.plan) return null;
 
     return (
         <div className="space-y-8">

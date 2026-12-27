@@ -14,6 +14,7 @@ import {
   Min,
   MinLength,
   ValidateNested,
+  IsNumber,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -116,7 +117,8 @@ export class CreateProductDto {
   @MinLength(2)
   @MaxLength(80)
   @Matches(SLUG_REGEX, {
-    message: 'Slug must contain only lowercase letters, numbers, and single hyphens',
+    message:
+      'Slug must contain only lowercase letters, numbers, and single hyphens',
   })
   slug?: string;
 
@@ -156,6 +158,60 @@ export class CreateProductDto {
   @IsOptional()
   @IsEnum(ProductStatus)
   status?: ProductStatus = ProductStatus.DRAFT;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(10000000)
+  priceMonthlyLkr?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100000)
+  priceRenewalUsd?: number;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(80)
+  cpu?: string;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(80)
+  storage?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  domainsAllowed?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(25)
+  @IsString({ each: true })
+  @MaxLength(160, { each: true })
+  features?: string[];
+
+  @IsOptional()
+  @IsBoolean()
+  isPopular?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  trial?: boolean;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(80)
+  whmPackageName?: string;
 }
 
 // Rules when editing an existing product (every field is optional)
@@ -176,7 +232,8 @@ export class UpdateProductDto {
   @MinLength(2)
   @MaxLength(80)
   @Matches(SLUG_REGEX, {
-    message: 'Slug must contain only lowercase letters, numbers, and single hyphens',
+    message:
+      'Slug must contain only lowercase letters, numbers, and single hyphens',
   })
   slug?: string;
 
@@ -213,6 +270,60 @@ export class UpdateProductDto {
   @Min(0)
   @Max(100000)
   displayOrder?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(10000000)
+  priceMonthlyLkr?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100000)
+  priceRenewalUsd?: number;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(80)
+  cpu?: string;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(80)
+  storage?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  domainsAllowed?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(25)
+  @IsString({ each: true })
+  @MaxLength(160, { each: true })
+  features?: string[];
+
+  @IsOptional()
+  @IsBoolean()
+  isPopular?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  trial?: boolean;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(80)
+  whmPackageName?: string;
 }
 
 // Rule for turning availability ON or OFF

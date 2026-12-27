@@ -19,6 +19,8 @@ export default function ReviewPage() {
     const router = useRouter();
     const { order } = useOrder();
 
+    if (!order.plan) return null;
+    
     const primaryDomain = order.domains[0]?.name || 'No domain selected';
     const isTrial = order.plan.trial ?? false;
     const preview = calculateOrderPreview(order);

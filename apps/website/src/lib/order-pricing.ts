@@ -1,4 +1,4 @@
-import { BillingCycle, OrderState } from '@/types/order';
+import { BillingCycle, OrderState } from "@/types/order";
 
 const ANNUAL_MONTHS_CHARGED = 10; // Matches backend pricing.util.ts
 const DOMAIN_REGISTRATION_CENTS = 385000; // LKR 3,850.00
@@ -10,15 +10,16 @@ function toCents(amount: number): number {
 
 export function calculateOrderPreview(order: OrderState) {
   const billingCycle: BillingCycle =
-    order.billingCycle === 'annual' ? 'annual' : 'monthly';
+    order.billingCycle === "annual" ? "annual" : "monthly";
   const monthlyCents = toCents(Number(order.plan?.priceMonthlyLkr ?? 0));
-  const planTotalCents =
-    billingCycle === 'annual'
+  const planCycleCents =
+    billingCycle === "annual"
       ? monthlyCents * ANNUAL_MONTHS_CHARGED
       : monthlyCents;
+  const planDueTodayCents = order.plan?.trial ? 0 : planCycleCents;
 
   const domainsCents = (order.domains ?? []).reduce(
-    (sum, d) => sum + (d.type === 'registered' ? DOMAIN_REGISTRATION_CENTS : 0),
+    (sum, d) => sum + (d.type === "registered" ? DOMAIN_REGISTRATION_CENTS : 0),
     0,
   );
 
@@ -26,18 +27,18 @@ export function calculateOrderPreview(order: OrderState) {
     ? toCents(Number(order.selectedEmailPlan.priceLkr ?? 0))
     : 0;
 
-  const subtotalCents = planTotalCents + domainsCents + emailCents;
-  const totalDueTodayCents = subtotalCents;
+  const subtotalCents = planDueTodayCents + domainsCents + emailCents;
+  const recurringCents = planCycleCents + domainsCents;
 
   return {
-    currency: 'LKR',
+    currency: "LKR",
     billingCycle,
-    planTotal: planTotalCents / 100,
+    planTotal: planDueTodayCents / 100,
     domainsTotal: domainsCents / 100,
     emailTotal: emailCents / 100,
     subtotal: subtotalCents / 100,
-    totalDueToday: totalDueTodayCents / 100,
-    recurringAmount: subtotalCents / 100,
+    totalDueToday: subtotalCents / 100,
+    recurringAmount: recurringCents / 100,
   };
 }
 

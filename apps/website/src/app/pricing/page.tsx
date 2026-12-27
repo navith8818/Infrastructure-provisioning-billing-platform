@@ -100,12 +100,16 @@ function PricingPageContent() {
     });
   };
 
-  const handleChoosePlan = (plan: HostingProduct) => {
+    const handleChoosePlan = (plan: HostingProduct) => {
+    if (plan.isAvailable === false) return;
     selectPlan(plan, billingPeriod);
     router.push("/order/setup");
   };
 
-  const featuredOrFirstPlan = plans.find((p) => p.isPopular) ?? plans[0] ?? null;
+  const featuredOrFirstPlan =
+    plans.find((p) => p.isPopular && p.isAvailable !== false) ??
+    plans.find((p) => p.isAvailable !== false) ??
+    null;
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white tracking-[-0.02em] selection:bg-[#e8702a]/30">
@@ -333,15 +337,18 @@ function PricingPageContent() {
                   </div>
 
                   <div className="pt-4">
-                    <button
+                                        <button
                       type="button"
+                      disabled={plan.isAvailable === false}
                       onClick={() => handleChoosePlan(plan)}
-                      className={`w-full rounded-full font-bold text-xs tracking-wider uppercase transition-all hover:scale-[1.01] active:scale-95 cursor-pointer ${isFeatured
+                      className={`w-full rounded-full font-bold text-xs tracking-wider uppercase transition-all hover:scale-[1.01] active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 ${isFeatured
                           ? "py-4 bg-[#e8702a] hover:bg-[#d2611f] text-white shadow-lg shadow-[#e8702a]/30"
                           : "py-3.5 bg-white/5 hover:bg-white/10 border border-white/10 text-white"
                         }`}
                     >
-                      Order {plan.name}
+                      {plan.isAvailable === false
+                        ? "Currently Unavailable"
+                        : `Order ${plan.name}`}
                     </button>
                     <p className="text-[11px] text-center text-white/40 mt-2.5 font-medium">
                       14-Day Money Back Guarantee

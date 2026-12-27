@@ -22,79 +22,6 @@ const BG_IMAGE_2 = "/assets/images/Reveal_Image.jpeg";
 const WORLD_MAP_SVG = "/assets/maps/World_map_blank_without_borders.svg";
 
 /**
- * Default catalog fallback data strictly adhering to API_CONTRACT.md (Section 3.1).
- * Used if the backend NestJS service is starting up or offline.
- */
-const DEFAULT_PRODUCTS: HostingProduct[] = [
-  {
-    id: "web",
-    name: "Web Hosting",
-    tagline: "Essential",
-    type: "SHARED",
-    priceMonthlyLkr: 458,
-    priceRenewalUsd: 2.99,
-    cpu: "2x CPU Performance",
-    storage: "50 GB SSD Cloud storage",
-    domainsAllowed: 5,
-    trial: true,
-    isPopular: false,
-    features: [
-      "Fully optimised for WordPress",
-      "2x CPU Performance",
-      "50 GB SSD Cloud storage",
-      "Unlimited hosted domains",
-      "Unlimited websites",
-      "Secured by SSL",
-      "5 mailboxes per domain free for 1 year",
-    ],
-  },
-  {
-    id: "vps",
-    name: "VPS Hosting",
-    tagline: "Pro Dedicated",
-    type: "VPS",
-    priceMonthlyLkr: 2450,
-    priceRenewalUsd: 12.5,
-    cpu: "4x Dedicated vCPU",
-    storage: "100 GB NVMe Storage",
-    domainsAllowed: 10,
-    trial: false,
-    isPopular: true,
-    features: [
-      "Dedicated IP Address",
-      "4x Dedicated vCPU",
-      "100 GB NVMe Storage",
-      "Unlimited Bandwidth",
-      "Root Access Included",
-      "Advanced cPGuard Security",
-      "Free Weekly Backups",
-    ],
-  },
-];
-
-/**
- * Helper to persist selected plan into order storage and navigate to setup
- */
-function persistPlanAndNavigate(router: ReturnType<typeof useRouter>, product: HostingProduct) {
-  try {
-    const saved = localStorage.getItem("server_salad_order");
-    const existing = saved ? JSON.parse(saved) : {};
-    localStorage.setItem(
-      "server_salad_order",
-      JSON.stringify({
-        ...existing,
-        plan: product,
-        domains: [],
-        selectedEmailPlan: null,
-      })
-    );
-  } catch (err) {
-    console.error("Failed to persist selected plan to localStorage", err);
-  }
-  router.push("/order/setup");
-}
-
-/**
  * Custom viewport detection hook for scroll entrance animations.
  */
 function useInView(options = {}) {
@@ -111,7 +38,7 @@ function useInView(options = {}) {
           setIsInView(true);
         }
       },
-      { threshold: 0.1, ...options }
+      { threshold: 0.1, ...options },
     );
 
     observer.observe(node);
@@ -231,8 +158,7 @@ function HeroSection() {
   }, []);
 
   const handleDeploy = () => {
-    const webPlan = DEFAULT_PRODUCTS.find((p) => p.id === "web") || DEFAULT_PRODUCTS[0];
-    persistPlanAndNavigate(router, webPlan);
+    router.push("/pricing?type=web");
   };
 
   return (
@@ -336,7 +262,10 @@ function HeroSection() {
         style={{ animationDelay: "0.8s" }}
       >
         <p className="text-[13px] text-white/50 leading-[1.6]">
-          Every layer of your cloud infrastructure is managed from one unified platform. From automated cPanel account creation to suspending inactive services, scale your hosting business without the manual overhead.
+          Every layer of your cloud infrastructure is managed from one unified
+          platform. From automated cPanel account creation to suspending
+          inactive services, scale your hosting business without the manual
+          overhead.
         </p>
       </div>
 
@@ -346,7 +275,9 @@ function HeroSection() {
         style={{ animationDelay: "0.9s" }}
       >
         <p className="text-[13px] text-white/60 leading-[1.6]">
-          Our integrated systems let you peel back the complexity of hosting management. Automate invoices, track real-time payments, and resolve support tickets instantly from a single dashboard.
+          Our integrated systems let you peel back the complexity of hosting
+          management. Automate invoices, track real-time payments, and resolve
+          support tickets instantly from a single dashboard.
         </p>
         <button
           type="button"
@@ -372,12 +303,47 @@ function FeaturesSection() {
       title: "Free 24/7 Expert Support",
       desc: "Get free 24/7 technical support via ticket, email, phone, WhatsApp and live chat, included with every plan. Never pay extra for the guidance you need.",
       icon: (
-        <svg viewBox="0 0 80 80" className="w-16 h-16 drop-shadow-sm" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="40" cy="40" r="34" stroke="#dcfce7" strokeWidth="6" strokeLinecap="round" />
-          <path d="M40 6 A34 34 0 1 1 12 58" stroke="#65a30d" strokeWidth="6" strokeLinecap="round" />
+        <svg
+          viewBox="0 0 80 80"
+          className="w-16 h-16 drop-shadow-sm"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <circle
+            cx="40"
+            cy="40"
+            r="34"
+            stroke="#dcfce7"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M40 6 A34 34 0 1 1 12 58"
+            stroke="#65a30d"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
           <path d="M40 0 L46 8 L34 8 Z" fill="#65a30d" />
-          <text x="40" y="47" textAnchor="middle" fill="#334155" fontSize="22" fontWeight="800" fontFamily="sans-serif">24</text>
-          <line x1="40" y1="53" x2="40" y2="58" stroke="#94a3b8" strokeWidth="2.5" strokeLinecap="round" />
+          <text
+            x="40"
+            y="47"
+            textAnchor="middle"
+            fill="#334155"
+            fontSize="22"
+            fontWeight="800"
+            fontFamily="sans-serif"
+          >
+            24
+          </text>
+          <line
+            x1="40"
+            y1="53"
+            x2="40"
+            y2="58"
+            stroke="#94a3b8"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
         </svg>
       ),
     },
@@ -385,11 +351,44 @@ function FeaturesSection() {
       title: "Saturday Live Help Sessions",
       desc: "Book a spot in our weekly Saturday live sessions for interactive setup assistance and real-time troubleshooting with our support team.",
       icon: (
-        <svg viewBox="0 0 80 80" className="w-16 h-16 drop-shadow-sm" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="40" cy="40" r="34" stroke="#ffedd5" strokeWidth="6" strokeLinecap="round" />
-          <path d="M40 6 A34 34 0 1 1 14 56" stroke="#ea580c" strokeWidth="6" strokeLinecap="round" />
-          <rect x="25" y="27" width="30" height="26" rx="6" stroke="#334155" strokeWidth="3" fill="none" />
-          <line x1="25" y1="36" x2="55" y2="36" stroke="#334155" strokeWidth="2.5" />
+        <svg
+          viewBox="0 0 80 80"
+          className="w-16 h-16 drop-shadow-sm"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <circle
+            cx="40"
+            cy="40"
+            r="34"
+            stroke="#ffedd5"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M40 6 A34 34 0 1 1 14 56"
+            stroke="#ea580c"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+          <rect
+            x="25"
+            y="27"
+            width="30"
+            height="26"
+            rx="6"
+            stroke="#334155"
+            strokeWidth="3"
+            fill="none"
+          />
+          <line
+            x1="25"
+            y1="36"
+            x2="55"
+            y2="36"
+            stroke="#334155"
+            strokeWidth="2.5"
+          />
           <circle cx="34" cy="44" r="2.5" fill="#ea580c" />
           <circle cx="46" cy="44" r="2.5" fill="#ea580c" />
         </svg>
@@ -399,11 +398,40 @@ function FeaturesSection() {
       title: "100% Licensed Software",
       desc: "Zero nulled or grey-market tools. Every control panel, security tool, and management utility runs on 100% genuine software licences.",
       icon: (
-        <svg viewBox="0 0 80 80" className="w-16 h-16 drop-shadow-sm" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="40" cy="40" r="34" stroke="#e0f2fe" strokeWidth="6" strokeLinecap="round" />
-          <path d="M40 6 A34 34 0 1 1 14 56" stroke="#0284c7" strokeWidth="6" strokeLinecap="round" />
-          <path d="M40 24 L52 28 V38 C52 46 47 52 40 55 C33 52 28 46 28 38 V28 Z" fill="#e0f2fe" stroke="#0284c7" strokeWidth="3" strokeLinejoin="round" />
-          <path d="M35 39 L39 43 L46 34" stroke="#0284c7" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <svg
+          viewBox="0 0 80 80"
+          className="w-16 h-16 drop-shadow-sm"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <circle
+            cx="40"
+            cy="40"
+            r="34"
+            stroke="#e0f2fe"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M40 6 A34 34 0 1 1 14 56"
+            stroke="#0284c7"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M40 24 L52 28 V38 C52 46 47 52 40 55 C33 52 28 46 28 38 V28 Z"
+            fill="#e0f2fe"
+            stroke="#0284c7"
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M35 39 L39 43 L46 34"
+            stroke="#0284c7"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
       ),
     },
@@ -411,10 +439,33 @@ function FeaturesSection() {
       title: "Creator & Community Perks",
       desc: "Unlock exclusive hosting discounts for Sri Lankan students and academic clubs, new startups, and web agencies and freelancers.",
       icon: (
-        <svg viewBox="0 0 80 80" className="w-16 h-16 drop-shadow-sm" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="40" cy="40" r="34" stroke="#fef3c7" strokeWidth="6" strokeLinecap="round" />
-          <path d="M40 6 A34 34 0 1 1 14 56" stroke="#d97706" strokeWidth="6" strokeLinecap="round" />
-          <path d="M40 25 L44 34 L54 35 L46 42 L49 52 L40 46 L31 52 L34 42 L26 35 L36 34 Z" fill="#fde68a" stroke="#d97706" strokeWidth="2.5" strokeLinejoin="round" />
+        <svg
+          viewBox="0 0 80 80"
+          className="w-16 h-16 drop-shadow-sm"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <circle
+            cx="40"
+            cy="40"
+            r="34"
+            stroke="#fef3c7"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M40 6 A34 34 0 1 1 14 56"
+            stroke="#d97706"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M40 25 L44 34 L54 35 L46 42 L49 52 L40 46 L31 52 L34 42 L26 35 L36 34 Z"
+            fill="#fde68a"
+            stroke="#d97706"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+          />
         </svg>
       ),
     },
@@ -422,11 +473,40 @@ function FeaturesSection() {
       title: "Advanced cPGuard Security",
       desc: "Keep your site safe with automated malware scanning, real-time threat isolation, and automated malware removal at no additional cost.",
       icon: (
-        <svg viewBox="0 0 80 80" className="w-16 h-16 drop-shadow-sm" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="40" cy="40" r="34" stroke="#dcfce7" strokeWidth="6" strokeLinecap="round" />
-          <path d="M40 6 A34 34 0 1 1 14 56" stroke="#16a34a" strokeWidth="6" strokeLinecap="round" />
-          <path d="M40 23 L54 28 V38 C54 48 48 53 40 57 C32 53 26 48 26 38 V28 Z" fill="#dcfce7" stroke="#16a34a" strokeWidth="3" strokeLinejoin="round" />
-          <path d="M36 39 L40 43 L46 35" stroke="#16a34a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <svg
+          viewBox="0 0 80 80"
+          className="w-16 h-16 drop-shadow-sm"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <circle
+            cx="40"
+            cy="40"
+            r="34"
+            stroke="#dcfce7"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M40 6 A34 34 0 1 1 14 56"
+            stroke="#16a34a"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M40 23 L54 28 V38 C54 48 48 53 40 57 C32 53 26 48 26 38 V28 Z"
+            fill="#dcfce7"
+            stroke="#16a34a"
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M36 39 L40 43 L46 35"
+            stroke="#16a34a"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
       ),
     },
@@ -434,12 +514,43 @@ function FeaturesSection() {
       title: "Local Care, European Power",
       desc: "Experience dedicated 24/7 local support backed by high-speed enterprise data centres in London for reliable uptime and fast performance.",
       icon: (
-        <svg viewBox="0 0 80 80" className="w-16 h-16 drop-shadow-sm" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="40" cy="40" r="34" stroke="#ede9fe" strokeWidth="6" strokeLinecap="round" />
-          <path d="M40 6 A34 34 0 1 1 14 56" stroke="#7c3aed" strokeWidth="6" strokeLinecap="round" />
+        <svg
+          viewBox="0 0 80 80"
+          className="w-16 h-16 drop-shadow-sm"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <circle
+            cx="40"
+            cy="40"
+            r="34"
+            stroke="#ede9fe"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M40 6 A34 34 0 1 1 14 56"
+            stroke="#7c3aed"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
           <circle cx="40" cy="40" r="14" stroke="#7c3aed" strokeWidth="3" />
-          <ellipse cx="40" cy="40" rx="7" ry="14" stroke="#7c3aed" strokeWidth="2.5" />
-          <line x1="26" y1="40" x2="54" y2="40" stroke="#7c3aed" strokeWidth="2.5" />
+          <ellipse
+            cx="40"
+            cy="40"
+            rx="7"
+            ry="14"
+            stroke="#7c3aed"
+            strokeWidth="2.5"
+          />
+          <line
+            x1="26"
+            y1="40"
+            x2="54"
+            y2="40"
+            stroke="#7c3aed"
+            strokeWidth="2.5"
+          />
         </svg>
       ),
     },
@@ -456,8 +567,9 @@ function FeaturesSection() {
 
       <div className="max-w-7xl mx-auto px-6 lg:px-8 relative z-10">
         <div
-          className={`max-w-3xl mb-20 scroll-hidden ${isInView ? "scroll-visible" : ""
-            }`}
+          className={`max-w-3xl mb-20 scroll-hidden ${
+            isInView ? "scroll-visible" : ""
+          }`}
         >
           <div className="inline-flex items-center px-4 py-1.5 rounded-full bg-[#e8702a] text-white shadow-sm mb-5">
             <span className="font-bold tracking-wider uppercase text-[11px]">
@@ -465,7 +577,11 @@ function FeaturesSection() {
             </span>
           </div>
           <h3 className="text-4xl sm:text-5xl font-bold text-gray-900 tracking-tight leading-tight">
-            Why Choose <span className="font-playfair italic text-[#e8702a]">Server Salad</span> for High-Performance Hosting?
+            Why Choose{" "}
+            <span className="font-playfair italic text-[#e8702a]">
+              Server Salad
+            </span>{" "}
+            for High-Performance Hosting?
           </h3>
         </div>
 
@@ -473,8 +589,9 @@ function FeaturesSection() {
           {features.map((f, i) => (
             <div
               key={i}
-              className={`relative bg-white rounded-[32px] p-9 min-h-[320px] shadow-[0_10px_35px_-5px_rgba(0,0,0,0.06),0_2px_10px_rgba(0,0,0,0.02)] hover:shadow-[0_20px_45px_-8px_rgba(0,0,0,0.1)] hover:-translate-y-1.5 transition-all duration-300 scroll-hidden flex flex-col justify-start text-left border border-gray-100 ${isInView ? "scroll-visible" : ""
-                }`}
+              className={`relative bg-white rounded-[32px] p-9 min-h-[320px] shadow-[0_10px_35px_-5px_rgba(0,0,0,0.06),0_2px_10px_rgba(0,0,0,0.02)] hover:shadow-[0_20px_45px_-8px_rgba(0,0,0,0.1)] hover:-translate-y-1.5 transition-all duration-300 scroll-hidden flex flex-col justify-start text-left border border-gray-100 ${
+                isInView ? "scroll-visible" : ""
+              }`}
               style={{ transitionDelay: `${i * 90}ms` }}
             >
               <div className="mb-8">{f.icon}</div>
@@ -499,31 +616,51 @@ function FeaturesSection() {
 function PricingSection() {
   const router = useRouter();
   const { ref, isInView } = useInView();
-  const [products, setProducts] = useState<HostingProduct[]>(DEFAULT_PRODUCTS);
+  const [products, setProducts] = useState<HostingProduct[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     async function loadCatalog() {
+      setIsLoading(true);
+      setCatalogError(null);
       try {
         const result = await apiFetch<
           HostingProduct[] | { success?: boolean; data?: HostingProduct[] }
         >("/catalog/products");
 
         const list = Array.isArray(result) ? result : result?.data;
-        if (Array.isArray(list) && list.length > 0) {
-          setProducts(list);
+        if (!Array.isArray(list) || list.length === 0) {
+          throw new Error(
+            "No published hosting plans were returned by the catalog API.",
+          );
         }
-      } catch {
-        // Gracefully fall back to DEFAULT_PRODUCTS if API is offline
+        if (active) setProducts(list);
+      } catch (err: unknown) {
+        if (active) {
+          setProducts([]);
+          setCatalogError(
+            err instanceof Error
+              ? err.message
+              : "Failed to load hosting plans from the server.",
+          );
+        }
+      } finally {
+        if (active) setIsLoading(false);
       }
     }
     loadCatalog();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const webPlans = products.filter((p) => (p.type ?? "SHARED") === "SHARED");
+  const webPlans = products.filter((p) => p.type === "SHARED");
   const vpsPlans = products.filter((p) => p.type === "VPS");
 
-  const getMinMonthlyPrice = (list: HostingProduct[], fallback: number) => {
-    if (list.length === 0) return fallback;
+  const getMinMonthlyPrice = (list: HostingProduct[]): number | null => {
+    if (list.length === 0) return null;
     return Math.min(...list.map((p) => Number(p.priceMonthlyLkr)));
   };
 
@@ -531,12 +668,12 @@ function PricingSection() {
     {
       key: "web" as const,
       name: "Web Hosting",
-      tagline: "Fast, reliable cPanel hosting for websites, blogs, and businesses.",
-      startingPrice: getMinMonthlyPrice(webPlans, 458),
-      planCount: webPlans.length || 3,
+      tagline: "Fast, reliable hosting for websites, blogs, and businesses.",
+      startingPrice: getMinMonthlyPrice(webPlans),
+      planCount: webPlans.length,
       isPopular: false,
       features: [
-        "100% genuine licensed cPanel",
+        "100% genuine licensed control panel",
         "Pure NVMe cloud storage",
         "Auto-renewing Free SSL",
         "Advanced cPGuard Security & WAF",
@@ -548,9 +685,10 @@ function PricingSection() {
     {
       key: "vps" as const,
       name: "VPS Hosting",
-      tagline: "Dedicated vCPU, NVMe storage, and root access for growing apps.",
-      startingPrice: getMinMonthlyPrice(vpsPlans, 2450),
-      planCount: vpsPlans.length || 3,
+      tagline:
+        "Dedicated vCPU, NVMe storage, and root access for growing apps.",
+      startingPrice: getMinMonthlyPrice(vpsPlans),
+      planCount: vpsPlans.length,
       isPopular: true,
       features: [
         "Dedicated IP address",
@@ -588,65 +726,95 @@ function PricingSection() {
           </h3>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
-          {categories.map((cat, idx) => (
-            <div
-              key={cat.key}
-              className={`relative rounded-[32px] p-10 transition-colors duration-300 scroll-hidden ${
-                cat.isPopular
-                  ? "bg-gradient-to-b from-[#1a1310] to-[#111111] border border-[#e8702a]/30"
-                  : "bg-[#111111] border border-white/10 hover:border-white/20"
-              } ${isInView ? "scroll-visible" : ""}`}
-              style={{ transitionDelay: `${idx * 150}ms` }}
-            >
-              {cat.isPopular && (
-                <div className="absolute top-0 right-10 -translate-y-1/2 bg-[#e8702a] text-white text-xs font-bold px-4 py-1.5 rounded-full uppercase tracking-wide">
-                  Most Popular
-                </div>
-              )}
+        {isLoading && (
+          <div className="py-16 text-center text-sm text-white/60">
+            Loading live hosting plans...
+          </div>
+        )}
 
-              <h4 className="text-2xl font-bold text-white mb-2">{cat.name}</h4>
-              <p className="text-white/50 text-sm mb-8">{cat.tagline}</p>
+        {!isLoading && catalogError && (
+          <div
+            role="alert"
+            className="max-w-xl mx-auto p-6 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-center"
+          >
+            <p className="text-sm font-semibold text-rose-200">
+              {catalogError}
+            </p>
+          </div>
+        )}
 
-              <div className="flex items-baseline gap-2 mb-8 pb-8 border-b border-white/10">
-                <span className="text-xs uppercase tracking-wider text-white/50 mr-1">
-                  Starting at
-                </span>
-                <span className="text-5xl font-bold text-white">
-                  LKR {cat.startingPrice.toLocaleString()}
-                </span>
-                <span className="text-white/50">/month</span>
-              </div>
-
-              <ul className="space-y-4 mb-10">
-                {cat.features.map((feat, i) => (
-                  <li
-                    key={i}
-                    className="flex items-center gap-3 text-white/80 text-sm"
-                  >
-                    <CheckCircle2
-                      size={18}
-                      className="text-[#e8702a] flex-shrink-0"
-                    />
-                    <span>{feat}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <button
-                type="button"
-                onClick={() => handleChooseCategory(cat.key)}
-                className={`w-full py-4 rounded-full font-semibold transition-all hover:scale-[1.01] active:scale-95 cursor-pointer ${
+        {!isLoading && !catalogError && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto">
+            {categories.map((cat, idx) => (
+              <div
+                key={cat.key}
+                className={`relative rounded-[32px] p-10 transition-colors duration-300 scroll-hidden ${
                   cat.isPopular
-                    ? "bg-[#e8702a] hover:bg-[#d2611f] text-white hover:-translate-y-0.5"
-                    : "bg-white/5 hover:bg-white/10 border border-white/10 text-white"
-                }`}
+                    ? "bg-gradient-to-b from-[#1a1310] to-[#111111] border border-[#e8702a]/30"
+                    : "bg-[#111111] border border-white/10 hover:border-white/20"
+                } ${isInView ? "scroll-visible" : ""}`}
+                style={{ transitionDelay: `${idx * 150}ms` }}
               >
-                {cat.buttonLabel}
-              </button>
-            </div>
-          ))}
-        </div>
+                {cat.isPopular && (
+                  <div className="absolute top-0 right-10 -translate-y-1/2 bg-[#e8702a] text-white text-xs font-bold px-4 py-1.5 rounded-full uppercase tracking-wide">
+                    Most Popular
+                  </div>
+                )}
+
+                <h4 className="text-2xl font-bold text-white mb-2">
+                  {cat.name}
+                </h4>
+                <p className="text-white/50 text-sm mb-8">{cat.tagline}</p>
+
+                <div className="flex items-baseline gap-2 mb-8 pb-8 border-b border-white/10">
+                  {cat.startingPrice !== null ? (
+                    <>
+                      <span className="text-xs uppercase tracking-wider text-white/50 mr-1">
+                        Starting at
+                      </span>
+                      <span className="text-5xl font-bold text-white">
+                        LKR {cat.startingPrice.toLocaleString()}
+                      </span>
+                      <span className="text-white/50">/month</span>
+                    </>
+                  ) : (
+                    <span className="text-lg font-semibold text-rose-300">
+                      No published plans available
+                    </span>
+                  )}
+                </div>
+
+                <ul className="space-y-4 mb-10">
+                  {cat.features.map((feat, i) => (
+                    <li
+                      key={i}
+                      className="flex items-center gap-3 text-white/80 text-sm"
+                    >
+                      <CheckCircle2
+                        size={18}
+                        className="text-[#e8702a] flex-shrink-0"
+                      />
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <button
+                  type="button"
+                  disabled={cat.planCount === 0}
+                  onClick={() => handleChooseCategory(cat.key)}
+                  className={`w-full py-4 rounded-full font-semibold transition-all hover:scale-[1.01] active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                    cat.isPopular
+                      ? "bg-[#e8702a] hover:bg-[#d2611f] text-white hover:-translate-y-0.5"
+                      : "bg-white/5 hover:bg-white/10 border border-white/10 text-white"
+                  }`}
+                >
+                  {cat.planCount === 0 ? "Unavailable" : cat.buttonLabel}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
@@ -667,8 +835,9 @@ function MapSection() {
     >
       <div className="max-w-7xl mx-auto px-6 lg:px-8 relative z-10">
         <div
-          className={`text-center max-w-3xl mx-auto mb-16 scroll-hidden ${isInView ? "scroll-visible" : ""
-            }`}
+          className={`text-center max-w-3xl mx-auto mb-16 scroll-hidden ${
+            isInView ? "scroll-visible" : ""
+          }`}
         >
           <h2 className="text-[#e8702a] font-semibold tracking-wide uppercase text-sm mb-4">
             Global Network
@@ -679,8 +848,9 @@ function MapSection() {
         </div>
 
         <div
-          className={`relative w-full mx-auto aspect-[2/1] bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden scroll-hidden ${isInView ? "scroll-visible" : ""
-            }`}
+          className={`relative w-full mx-auto aspect-[2/1] bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden scroll-hidden ${
+            isInView ? "scroll-visible" : ""
+          }`}
           style={{ transitionDelay: "150ms" }}
         >
           {/* Vector World Map Background */}
@@ -708,7 +878,9 @@ function MapSection() {
             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-max bg-white rounded-xl shadow-[0_10px_40px_rgba(0,0,0,0.1)] border border-gray-100 p-3 opacity-0 group-hover:opacity-100 group-hover:-translate-y-2 transition-all duration-300 pointer-events-none z-20">
               <div className="flex items-center gap-2 mb-1">
                 <span className="text-base">🇬🇧</span>
-                <span className="font-bold text-gray-900 text-sm">London, UK</span>
+                <span className="font-bold text-gray-900 text-sm">
+                  London, UK
+                </span>
               </div>
               <span className="text-gray-500 text-xs block">
                 Enterprise Data Centre
@@ -789,8 +961,9 @@ function FaqSection() {
     >
       <div className="max-w-4xl mx-auto px-6 lg:px-8 relative z-10">
         <div
-          className={`text-center mb-16 scroll-hidden ${isInView ? "scroll-visible" : ""
-            }`}
+          className={`text-center mb-16 scroll-hidden ${
+            isInView ? "scroll-visible" : ""
+          }`}
         >
           <h2 className="text-[#e8702a] font-semibold tracking-wide uppercase text-sm mb-4">
             FAQ
@@ -801,8 +974,9 @@ function FaqSection() {
         </div>
 
         <div
-          className={`space-y-4 scroll-hidden ${isInView ? "scroll-visible" : ""
-            }`}
+          className={`space-y-4 scroll-hidden ${
+            isInView ? "scroll-visible" : ""
+          }`}
           style={{ transitionDelay: "150ms" }}
         >
           {faqs.map((faq, i) => {
@@ -810,10 +984,11 @@ function FaqSection() {
             return (
               <div
                 key={i}
-                className={`border rounded-2xl transition-all duration-300 overflow-hidden ${isOpen
+                className={`border rounded-2xl transition-all duration-300 overflow-hidden ${
+                  isOpen
                     ? "border-[#e8702a]/30 bg-[#fcf5f1]"
                     : "border-gray-200 bg-white hover:border-gray-300"
-                  }`}
+                }`}
               >
                 <button
                   type="button"
@@ -821,21 +996,24 @@ function FaqSection() {
                   className="w-full flex items-center justify-between p-6 text-left cursor-pointer"
                 >
                   <span
-                    className={`font-semibold text-lg transition-colors pr-8 ${isOpen ? "text-[#e8702a]" : "text-gray-900"
-                      }`}
+                    className={`font-semibold text-lg transition-colors pr-8 ${
+                      isOpen ? "text-[#e8702a]" : "text-gray-900"
+                    }`}
                   >
                     {faq.q}
                   </span>
                   <div
-                    className={`flex-shrink-0 ml-4 transition-transform duration-300 ${isOpen ? "rotate-180 text-[#e8702a]" : "text-gray-400"
-                      }`}
+                    className={`flex-shrink-0 ml-4 transition-transform duration-300 ${
+                      isOpen ? "rotate-180 text-[#e8702a]" : "text-gray-400"
+                    }`}
                   >
                     {isOpen ? <Minus size={20} /> : <Plus size={20} />}
                   </div>
                 </button>
                 <div
-                  className={`px-6 overflow-hidden transition-all duration-300 ease-in-out ${isOpen ? "max-h-40 pb-6 opacity-100" : "max-h-0 opacity-0"
-                    }`}
+                  className={`px-6 overflow-hidden transition-all duration-300 ease-in-out ${
+                    isOpen ? "max-h-40 pb-6 opacity-100" : "max-h-0 opacity-0"
+                  }`}
                 >
                   <p className="text-gray-600 leading-relaxed text-sm">
                     {faq.a}

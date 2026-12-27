@@ -73,6 +73,7 @@ services:
       - ./apps/api/prisma:/app/apps/api/prisma
       - ./apps/api/tsconfig.json:/app/apps/api/tsconfig.json
       - ./apps/api/nest-cli.json:/app/apps/api/nest-cli.json
+      - ./apps/api/vitest.config.ts:/app/apps/api/vitest.config.ts
     depends_on:
       postgres:
         condition: service_healthy
@@ -130,6 +131,7 @@ services:
       - ./apps/admin-portal/next.config.ts:/app/apps/admin-portal/next.config.ts
       - ./apps/admin-portal/postcss.config.mjs:/app/apps/admin-portal/postcss.config.mjs
       - ./apps/admin-portal/tsconfig.json:/app/apps/admin-portal/tsconfig.json
+      - ./apps/admin-portal/vitest.config.ts:/app/apps/admin-portal/vitest.config.ts
     depends_on:
       - api
     networks:
@@ -159,6 +161,7 @@ services:
       - ./apps/website/next.config.ts:/app/apps/website/next.config.ts
       - ./apps/website/postcss.config.mjs:/app/apps/website/postcss.config.mjs
       - ./apps/website/tsconfig.json:/app/apps/website/tsconfig.json
+      - ./apps/website/vitest.config.ts:/app/apps/website/vitest.config.ts
     depends_on:
       - api
     networks:
