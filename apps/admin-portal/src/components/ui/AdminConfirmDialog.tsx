@@ -20,6 +20,8 @@ interface AdminConfirmDialogProps {
   requireConfirmText?: string;
   /** Optional error message shown inside the dialog if the action fails */
   errorMessage?: string;
+  /** Optional custom note shown on destructive confirmation dialogs */
+  destructiveNote?: string;
 }
 
 export const AdminConfirmDialog: React.FC<AdminConfirmDialogProps> = ({
@@ -34,6 +36,7 @@ export const AdminConfirmDialog: React.FC<AdminConfirmDialogProps> = ({
   isLoading = false,
   requireConfirmText,
   errorMessage,
+  destructiveNote,
 }) => {
   const [typedText, setTypedText] = useState('');
 
@@ -91,7 +94,8 @@ export const AdminConfirmDialog: React.FC<AdminConfirmDialogProps> = ({
             <p className="text-xs text-gray-600 leading-relaxed">{description}</p>
             {isDestructive && (
               <p className="text-[11px] font-medium text-gray-500">
-                This permanently deletes stored encrypted API credentials and telemetry history for this node.
+                {destructiveNote ??
+                  'This permanently deletes stored encrypted API credentials and telemetry history for this node.'}
               </p>
             )}
           </div>

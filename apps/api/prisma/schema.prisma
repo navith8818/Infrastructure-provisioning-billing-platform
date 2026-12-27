@@ -327,6 +327,39 @@ enum ProductType {
   VPS
 }
 
+enum ProductCategoryType {
+  SHARED_HOSTING
+  VPS_HOSTING
+}
+
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ProductVisibility {
+  PUBLIC
+  UNLISTED
+  INTERNAL
+}
+
+model ProductCategory {
+  id           String              @id @default(uuid())
+  name         String
+  slug         String              @unique
+  type         ProductCategoryType
+  description  String?             @db.Text
+  displayOrder Int                 @default(0)
+  isActive     Boolean             @default(true)
+  products     HostingProduct[]
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  @@index([type, isActive])
+  @@index([displayOrder])
+}
+
 model PaymentMethod {
   id             String   @id @default(uuid())
   customerId     String
@@ -368,24 +401,41 @@ model HostingProduct {
   id               String               @id @default(uuid())
   slug             String               @unique
   name             String
-  tagline          String
+  tagline          String               @default("")
+  description      String?              @db.Text
   type             ProductType          @default(SHARED)
-  priceMonthlyLkr  Decimal              @db.Decimal(10, 2)
-  priceRenewalUsd  Decimal              @db.Decimal(10, 2)
-  cpu              String
-  storage          String
+  categoryId       String?
+  category         ProductCategory?     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  status           ProductStatus        @default(DRAFT)
+  visibility       ProductVisibility    @default(PUBLIC)
+  isAvailable      Boolean              @default(false)
+  displayOrder     Int                  @default(0)
+
+  priceMonthlyLkr  Decimal              @default(0.00) @db.Decimal(10, 2)
+  priceRenewalUsd  Decimal              @default(0.00) @db.Decimal(10, 2)
+  cpu              String               @default("")
+  storage          String               @default("")
   domainsAllowed   Int                  @default(1)
   trial            Boolean              @default(false)
-  features         String[]
+  features         String[]             @default([])
   isPopular        Boolean              @default(false)
-  published        Boolean              @default(true)
+  published        Boolean              @default(false)
   whmPackageName   String?
+
+  publishedAt      DateTime?
+  archivedAt       DateTime?
+  createdById      String?
+  updatedById      String?
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
   serverGroupLinks ProductServerGroup[]
 
   @@index([slug])
   @@index([published])
+  @@index([status])
+  @@index([isAvailable])
+  @@index([categoryId, status, visibility, displayOrder])
 }
 
 // 1. INFRASTRUCTURE & SERVERS

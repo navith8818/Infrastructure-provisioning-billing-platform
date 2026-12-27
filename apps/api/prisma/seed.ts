@@ -27,38 +27,182 @@ async function main() {
     console.log(`✅ Default Super Admin seeded: ${adminEmail}`);
   }
 
-  // 2. Keep legacy 'web' product unpublished so Web Hosting shows exactly 3 tiers
-  await prisma.hostingProduct.upsert({
-    where: { slug: 'web' },
+  // 2. Seed Product Categories (idempotent)
+  const sharedCategory = await prisma.productCategory.upsert({
+    where: { slug: 'shared-hosting' },
     update: {
-      published: false,
+      name: 'Shared Hosting',
+      type: 'SHARED_HOSTING',
+      description: 'Managed cPanel/Hestia shared web hosting plans for websites and apps.',
+      displayOrder: 0,
+      isActive: true,
     },
     create: {
-      id: 'web',
-      slug: 'web',
-      name: 'Shared Web Hosting',
-      tagline: 'High-Speed cPanel Shared Hosting',
-      type: 'SHARED' as any,
-      priceMonthlyLkr: 458.0,
-      priceRenewalUsd: 2.99,
-      cpu: '2x CPU Performance',
-      storage: '50 GB SSD Cloud storage',
-      domainsAllowed: 5,
-      trial: true,
-      isPopular: false,
-      published: false,
-      features: ['5 Domains', 'cPanel Control Panel', 'Free SSL', 'Daily Backups'],
+      name: 'Shared Hosting',
+      slug: 'shared-hosting',
+      type: 'SHARED_HOSTING',
+      description: 'Managed cPanel/Hestia shared web hosting plans for websites and apps.',
+      displayOrder: 0,
+      isActive: true,
     },
   });
 
-  // 2b. Seed Pricing Page & Homepage Hosting Products (idempotent)
+  const vpsCategory = await prisma.productCategory.upsert({
+    where: { slug: 'vps-hosting' },
+    update: {
+      name: 'VPS Hosting',
+      type: 'VPS_HOSTING',
+      description: 'Virtual private servers with dedicated vCPU, RAM, and NVMe storage.',
+      displayOrder: 1,
+      isActive: true,
+    },
+    create: {
+      name: 'VPS Hosting',
+      slug: 'vps-hosting',
+      type: 'VPS_HOSTING',
+      description: 'Virtual private servers with dedicated vCPU, RAM, and NVMe storage.',
+      displayOrder: 1,
+      isActive: true,
+    },
+  });
+  console.log(`✅ Categories seeded: ${sharedCategory.slug}, ${vpsCategory.slug}`);
+
+  // 2a. Archive legacy single-tier slugs ('web', 'vps') if they exist from older seeds
+  // so Web Hosting and VPS Hosting each show exactly 3 published tiers.
+  await prisma.hostingProduct.updateMany({
+    where: { slug: { in: ['web', 'vps'] } },
+    data: {
+      status: 'ARCHIVED',
+      published: false,
+      isAvailable: false,
+      archivedAt: new Date(),
+    },
+  });
+
+  // 2b. Seed Authoritative 6-Tier Catalog (3 Web Hosting + 3 VPS Hosting)
+  const now = new Date();
   const catalogProducts = [
-        {
+    // --- 3 WEB HOSTING (SHARED) TIERS ---
+    {
+      id: 'web-starter',
+      slug: 'web-starter',
+      name: 'Starter Web',
+      tagline: 'Fast NVMe shared hosting for personal sites and blogs',
+      description:
+        'Entry-level shared hosting with genuine control panel access, NVMe SSD storage, free SSL, and automated security.',
+      type: 'SHARED' as const,
+      categoryId: sharedCategory.id,
+      displayOrder: 0,
+      priceMonthlyLkr: 549.0,
+      priceRenewalUsd: 1.8,
+      cpu: '2 Cores CPU',
+      storage: '10 GB NVMe Storage',
+      domainsAllowed: 1,
+      trial: false,
+      isPopular: false,
+      whmPackageName: 'salad_starter',
+      features: [
+        '1 Hosted Website',
+        '10 GB Pure NVMe Cloud Storage',
+        '100 GB Monthly Bandwidth',
+        '2 Cores CPU & 2 GB RAM',
+        'Auto-Renewing Free SSL',
+        'Advanced cPGuard Security & WAF',
+      ],
+    },
+    {
+      id: 'web-standard',
+      slug: 'web-standard',
+      name: 'Standard Web',
+      tagline: 'Balanced performance for growing business websites',
+      description:
+        'Our most popular shared web hosting tier built for business sites, e-commerce stores, and multi-site workloads.',
+      type: 'SHARED' as const,
+      categoryId: sharedCategory.id,
+      displayOrder: 1,
+      priceMonthlyLkr: 649.0,
+      priceRenewalUsd: 2.15,
+      cpu: '2 Cores CPU',
+      storage: '25 GB NVMe Storage',
+      domainsAllowed: 3,
+      trial: false,
+      isPopular: true,
+      whmPackageName: 'salad_standard',
+      features: [
+        '3 Hosted Websites',
+        '25 GB Pure NVMe Cloud Storage',
+        '500 GB High-Speed Bandwidth',
+        'Unlimited MySQL Databases & Emails',
+        'LiteSpeed Cache + Daily Cloud Backups',
+        'Auto-Renewing Free SSL & cPGuard',
+      ],
+    },
+    {
+      id: 'web-premium',
+      slug: 'web-premium',
+      name: 'Premium Web',
+      tagline: 'High-capacity hosting for agencies and high-traffic sites',
+      description:
+        'Maximum shared hosting capacity with unmetered bandwidth, Node.js/Python support, and priority infrastructure support.',
+      type: 'SHARED' as const,
+      categoryId: sharedCategory.id,
+      displayOrder: 2,
+      priceMonthlyLkr: 829.0,
+      priceRenewalUsd: 2.75,
+      cpu: '4 Cores CPU',
+      storage: '60 GB NVMe Storage',
+      domainsAllowed: 10,
+      trial: false,
+      isPopular: false,
+      whmPackageName: 'salad_premium',
+      features: [
+        '10 Hosted Websites',
+        '60 GB Pure NVMe Cloud Storage',
+        'Unmetered High-Capacity Bandwidth',
+        'Node.js & Python App Support',
+        'Daily Offsite Snapshots & Backups',
+        'Priority 24/7 Infrastructure Support',
+      ],
+    },
+
+    // --- 3 VPS HOSTING TIERS ---
+    {
+      id: 'vps-starter',
+      slug: 'vps-starter',
+      name: 'VPS Starter',
+      tagline: 'Dedicated KVM compute for developers and growing apps',
+      description:
+        'Isolated KVM virtual private server with dedicated vCPU cores, NVMe storage, static IPv4, and full root SSH access.',
+      type: 'VPS' as const,
+      categoryId: vpsCategory.id,
+      displayOrder: 0,
+      priceMonthlyLkr: 2450.0,
+      priceRenewalUsd: 12.5,
+      cpu: '4x Dedicated vCPU',
+      storage: '100 GB NVMe Storage',
+      domainsAllowed: 10,
+      trial: false,
+      isPopular: true,
+      whmPackageName: 'salad_vps_starter',
+      features: [
+        'Dedicated IPv4 Address',
+        '4x Dedicated vCPU & 8 GB RAM',
+        '100 GB NVMe Storage',
+        'Unlimited Bandwidth',
+        'Full Root / SSH Access',
+        'Automated Weekly Backups',
+      ],
+    },
+    {
       id: 'vps-pro',
       slug: 'vps-pro',
       name: 'VPS Pro',
       tagline: 'High-capacity dedicated compute for production workloads',
-      type: 'VPS' as any,
+      description:
+        'Production-ready KVM VPS delivering high IOPS NVMe storage, 6 dedicated vCPUs, and daily automated backups.',
+      type: 'VPS' as const,
+      categoryId: vpsCategory.id,
+      displayOrder: 1,
       priceMonthlyLkr: 4950.0,
       priceRenewalUsd: 24.5,
       cpu: '6x Dedicated vCPU',
@@ -66,13 +210,13 @@ async function main() {
       domainsAllowed: 25,
       trial: false,
       isPopular: false,
+      whmPackageName: 'salad_vps_pro',
       features: [
-        'Dedicated IP Address',
-        '6x Dedicated vCPU',
+        'Dedicated IPv4 Address',
+        '6x Dedicated vCPU & 16 GB RAM',
         '200 GB NVMe Storage',
         'Unlimited Bandwidth',
-        'Full Root Access',
-        'Advanced cPGuard Security',
+        'Full Root / SSH Access',
         'Daily Automated Backups',
       ],
     },
@@ -81,7 +225,11 @@ async function main() {
       slug: 'vps-enterprise',
       name: 'VPS Enterprise',
       tagline: 'Maximum performance for agencies and high-traffic platforms',
-      type: 'VPS' as any,
+      description:
+        'Enterprise-grade virtual private server with 8 dedicated vCPUs, 400 GB NVMe storage, offsite snapshots, and VIP SLA.',
+      type: 'VPS' as const,
+      categoryId: vpsCategory.id,
+      displayOrder: 2,
       priceMonthlyLkr: 8950.0,
       priceRenewalUsd: 44.0,
       cpu: '8x Dedicated vCPU',
@@ -89,14 +237,14 @@ async function main() {
       domainsAllowed: 50,
       trial: false,
       isPopular: false,
+      whmPackageName: 'salad_vps_enterprise',
       features: [
-        'Dedicated IP Address',
-        '8x Dedicated vCPU',
+        'Dedicated IPv4 Address',
+        '8x Dedicated vCPU & 32 GB RAM',
         '400 GB NVMe Storage',
         'Unlimited Bandwidth',
-        'Full Root Access',
-        'Priority 24/7 VIP Support',
-        'Daily Offsite Snapshots',
+        'Full Root / SSH Access',
+        'Priority 24/7 VIP Support & Daily Offsite Snapshots',
       ],
     },
   ];
@@ -105,10 +253,16 @@ async function main() {
     await prisma.hostingProduct.upsert({
       where: { slug: prod.slug },
       update: {
-        published:true,
         name: prod.name,
         tagline: prod.tagline,
+        description: prod.description,
         type: prod.type,
+        categoryId: prod.categoryId,
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+        isAvailable: true,
+        published: true,
+        displayOrder: prod.displayOrder,
         priceMonthlyLkr: prod.priceMonthlyLkr,
         priceRenewalUsd: prod.priceRenewalUsd,
         cpu: prod.cpu,
@@ -116,12 +270,31 @@ async function main() {
         domainsAllowed: prod.domainsAllowed,
         trial: prod.trial,
         isPopular: prod.isPopular,
+        whmPackageName: prod.whmPackageName,
         features: prod.features,
       },
-      create: prod,
+      create: {
+        ...prod,
+        status: 'PUBLISHED',
+        visibility: 'PUBLIC',
+        isAvailable: true,
+        published: true,
+        publishedAt: now,
+      },
     });
   }
 
+  // 2c. Backfill missing categories for any custom admin-created products
+  await prisma.hostingProduct.updateMany({
+    where: { categoryId: null, type: 'SHARED' },
+    data: { categoryId: sharedCategory.id },
+  });
+  await prisma.hostingProduct.updateMany({
+    where: { categoryId: null, type: 'VPS' },
+    data: { categoryId: vpsCategory.id },
+  });
+  console.log('✅ 6 Hosting Products seeded (3 Web + 3 VPS).');
+  
   // 3. Seed Real Hosting Server (London Cluster Node 1)
   let server = await prisma.hostingServer.findFirst({
     where: { hostname: 'cp1.serversalad.com' },

@@ -10,6 +10,9 @@ import { StaffManagementController } from './staff/staff-management.controller.j
 import { StaffManagementService } from './staff/staff-management.service.js';
 import { AdminCustomersController } from './customers/admin-customers.controller.js';
 import { AdminCustomersService } from './customers/admin-customers.service.js';
+import { AdminProductsController } from './products/admin-products.controller.js';
+import { AdminProductCategoriesController } from './products/admin-product-categories.controller.js';
+import { AdminProductsService } from './products/admin-products.service.js';
 
 @Module({
   imports: [PrismaModule, AuthModule, AdminAuthModule, HostingServersModule],
@@ -17,8 +20,20 @@ import { AdminCustomersService } from './customers/admin-customers.service.js';
     AdminController,
     StaffManagementController,
     AdminCustomersController,
+    AdminProductsController,
+    AdminProductCategoriesController,
   ],
-  providers: [AdminService, StaffManagementService, AdminCustomersService],
-  exports: [AdminService, StaffManagementService, AdminCustomersService],
+  providers: [
+    AdminService,
+    StaffManagementService,
+    AdminCustomersService,
+    AdminProductsService,
+  ],
+  exports: [
+    AdminService,
+    StaffManagementService,
+    AdminCustomersService,
+    AdminProductsService,
+  ],
 })
 export class AdminModule {}
