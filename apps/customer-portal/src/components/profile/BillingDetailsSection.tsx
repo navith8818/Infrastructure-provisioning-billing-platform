@@ -6,9 +6,7 @@ import {
   AlertCircle,
   Building,
   Check,
-  Coins,
   Copy,
-  FileText,
   Loader2,
   MapPin,
   Receipt,
@@ -16,9 +14,6 @@ import {
 import { useAccount } from '@/context/AccountContext';
 import { useToast } from '@/components/ui/Toast';
 import { updateCustomerBilling } from '@/lib/profile-api';
-import { CURRENCY_OPTIONS, type PermittedCurrency } from '@/types/account';
-
-const TAX_ID_PATTERN = /^[A-Za-z0-9\-.\s/]*$/;
 
 export const BillingDetailsSection: React.FC = () => {
   const { customerProfile, applyProfileResponse } = useAccount();
@@ -26,8 +21,6 @@ export const BillingDetailsSection: React.FC = () => {
 
   const [companyName, setCompanyName] = useState('');
   const [billingName, setBillingName] = useState('');
-  const [taxId, setTaxId] = useState('');
-  const [currency, setCurrency] = useState<PermittedCurrency>('USD');
   const [billingAddressLine1, setBillingAddressLine1] = useState('');
   const [billingAddressLine2, setBillingAddressLine2] = useState('');
   const [billingCity, setBillingCity] = useState('');
@@ -43,8 +36,6 @@ export const BillingDetailsSection: React.FC = () => {
     const b = customerProfile.billing;
     setCompanyName(b.companyName || '');
     setBillingName(b.billingName || '');
-    setTaxId(b.taxId || '');
-    setCurrency(b.currency || 'USD');
     setBillingAddressLine1(b.billingAddressLine1 || '');
     setBillingAddressLine2(b.billingAddressLine2 || '');
     setBillingCity(b.billingCity || '');
@@ -73,21 +64,11 @@ export const BillingDetailsSection: React.FC = () => {
     e.preventDefault();
     setFormError(null);
 
-    const trimmedTaxId = taxId.trim();
-    if (trimmedTaxId && !TAX_ID_PATTERN.test(trimmedTaxId)) {
-      setFormError(
-        'Tax / VAT ID can only contain letters, numbers, hyphens, dots, slashes, and spaces.',
-      );
-      return;
-    }
-
     setIsSaving(true);
     try {
       const updated = await updateCustomerBilling({
         companyName: companyName.trim(),
         billingName: billingName.trim(),
-        taxId: trimmedTaxId,
-        currency,
         billingAddressLine1: billingAddressLine1.trim(),
         billingAddressLine2: billingAddressLine2.trim(),
         billingCity: billingCity.trim(),
@@ -99,7 +80,7 @@ export const BillingDetailsSection: React.FC = () => {
       applyProfileResponse(updated);
       toast(
         'Billing Details Saved',
-        'Your invoicing and tax billing profile has been updated.',
+        'Your billing and invoicing address has been updated.',
         'success',
       );
     } catch (err) {
@@ -122,7 +103,7 @@ export const BillingDetailsSection: React.FC = () => {
             Billing &amp; Invoicing Information
           </h3>
           <p className="text-xs text-gray-500">
-            Legal entity details, Tax/VAT registration, invoicing address, and preferred billing currency
+            Company details, billing contact name, and invoicing postal address
           </p>
         </div>
 
@@ -144,8 +125,8 @@ export const BillingDetailsSection: React.FC = () => {
           </div>
         )}
 
-        {/* Section 1: Legal Entity, Tax & Currency */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {/* Section 1: Legal Entity & Billing Contact */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           {/* Company / Organization */}
           <div>
             <label
@@ -187,55 +168,6 @@ export const BillingDetailsSection: React.FC = () => {
                 placeholder="Name printed on invoices"
                 className="w-full pl-9 pr-3.5 py-2 text-xs rounded-xl bg-gray-50 border border-gray-200 focus:bg-white focus:outline-none focus:border-[#e8702a] text-gray-900 font-medium transition-all"
               />
-            </div>
-          </div>
-
-          {/* Tax / VAT ID */}
-          <div>
-            <label
-              htmlFor="billing-tax-id"
-              className="block text-xs font-semibold text-gray-700 mb-1.5"
-            >
-              Tax / VAT ID
-            </label>
-            <div className="relative">
-              <FileText className="w-3.5 h-3.5 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                id="billing-tax-id"
-                type="text"
-                value={taxId}
-                onChange={(e) => setTaxId(e.target.value)}
-                maxLength={60}
-                placeholder="e.g. VAT-123456789"
-                className="w-full pl-9 pr-3.5 py-2 text-xs rounded-xl bg-gray-50 border border-gray-200 focus:bg-white focus:outline-none focus:border-[#e8702a] text-gray-900 font-medium transition-all"
-              />
-            </div>
-          </div>
-
-          {/* Preferred Currency */}
-          <div>
-            <label
-              htmlFor="billing-currency"
-              className="block text-xs font-semibold text-gray-700 mb-1.5"
-            >
-              Billing Currency
-            </label>
-            <div className="relative">
-              <Coins className="w-3.5 h-3.5 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <select
-                id="billing-currency"
-                value={currency}
-                onChange={(e) =>
-                  setCurrency(e.target.value as PermittedCurrency)
-                }
-                className="w-full pl-9 pr-3.5 py-2 text-xs rounded-xl bg-gray-50 border border-gray-200 focus:bg-white focus:outline-none focus:border-[#e8702a] text-gray-900 font-medium transition-all cursor-pointer"
-              >
-                {CURRENCY_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
             </div>
           </div>
         </div>
