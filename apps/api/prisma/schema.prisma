@@ -299,27 +299,73 @@ model HostingService {
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
   allocationRecords AllocationRecord[]
+  invoices          Invoice[]
 
   @@index([userId, createdAt])
+}
+
+enum InvoiceChargeType {
+  INITIAL
+  RECURRING
+  ADJUSTMENT
+}
+
+enum BillingAdjustmentType {
+  CREDIT
+  DEBIT
+  DISCOUNT
+  WAIVER
 }
 
 model Invoice {
   id                 String               @id @default(uuid())
   invoiceNumber      String               @unique
   customerId         String
+  serviceId          String?
+  orderId            String?
+  chargeType         InvoiceChargeType    @default(INITIAL)
+  billingCycle       String               @default("monthly")
+  currency           String               @default("LKR")
   amount             Decimal              @db.Decimal(10, 2)
   paidAmount         Decimal              @default(0.00) @db.Decimal(10, 2)
   outstandingBalance Decimal              @db.Decimal(10, 2)
   status             InvoiceStatus        @default(UNPAID)
+  issuedAt           DateTime             @default(now())
   dueDate            DateTime
   paidAt             DateTime?
+  billingPeriodStart DateTime?
+  billingPeriodEnd   DateTime?
   customer           User                 @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  service            HostingService?      @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  order              Order?               @relation(fields: [orderId], references: [id], onDelete: SetNull)
   transactions       PaymentTransaction[]
+  adjustments        BillingAdjustment[]
   createdAt          DateTime             @default(now())
   updatedAt          DateTime             @updatedAt
 
   @@index([customerId])
   @@index([status])
+  @@index([dueDate])
+  @@index([serviceId])
+  @@index([orderId])
+}
+
+model BillingAdjustment {
+  id              String                @id @default(uuid())
+  invoiceId       String
+  actorId         String
+  type            BillingAdjustmentType
+  amount          Decimal               @db.Decimal(10, 2)
+  reason          String                @db.VarChar(500)
+  previousTotal   Decimal               @db.Decimal(10, 2)
+  newTotal        Decimal               @db.Decimal(10, 2)
+  previousBalance Decimal               @db.Decimal(10, 2)
+  newBalance      Decimal               @db.Decimal(10, 2)
+  invoice         Invoice               @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  createdAt       DateTime              @default(now())
+
+  @@index([invoiceId, createdAt])
+  @@index([actorId])
 }
 
 enum ProductType {
@@ -793,6 +839,7 @@ model Order {
 
   user               User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   payments           PaymentRecord[]
+  invoices           Invoice[]
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 
