@@ -1,93 +1,112 @@
-export type InvoiceStatus = 'draft' | 'unpaid' | 'paid' | 'overdue' | 'cancelled' | 'refunded';
-export type CardBrand = 'visa' | 'mastercard' | 'amex' | 'paypal';
-export type PaymentStatus = 'pending' | 'successful' | 'failed' | 'refund_pending' | 'refunded';
-export type SubscriptionBillingCycle = 'monthly' | 'quarterly' | 'semi-annually' | 'annually';
-export type SubscriptionStatus = 'active' | 'pending' | 'suspended' | 'cancelled' | 'expired';
+export type CustomerInvoiceStatus =
+  | 'UNPAID'
+  | 'PAID'
+  | 'OVERDUE'
+  | 'CANCELLED'
+  | 'VOID'
+  | 'REFUNDED';
 
-export interface InvoiceLineItem {
-  id: string;
-  description: string;
-  quantity: number;
-  unitPrice: number;
-  total: number;
+export type CustomerChargeType = 'INITIAL' | 'RECURRING' | 'ADJUSTMENT';
+
+export interface CustomerBillingSummary {
+  totalInvoices: number;
+  unpaidCount: number;
+  overdueCount: number;
+  totalOutstanding: number;
+  totalPaid: number;
+  nextDueInvoice: {
+    id: string;
+    invoiceNumber: string;
+    currency: string;
+    outstandingBalance: number;
+    dueDate: string;
+    status: CustomerInvoiceStatus;
+  } | null;
 }
 
-export interface PaymentTransaction {
+export interface CustomerInvoiceListItem {
   id: string;
-  transactionId: string;
-  invoiceId: string;
   invoiceNumber: string;
-  gateway: string;
-  paymentMethod: string;
-  date: string;
-  amount: number;
+  status: CustomerInvoiceStatus;
+  chargeType: CustomerChargeType;
+  billingCycle: string;
   currency: string;
-  status: PaymentStatus;
-  customerName: string;
-  customerEmail: string;
-}
-
-export interface Invoice {
-  id: string;
-  invoiceNumber: string;
-  customerName?: string;
-  customerEmail?: string;
-  description?: string;
-  date: string;
-  dueDate: string;
-  period: string;
   amount: number;
   paidAmount: number;
   outstandingBalance: number;
+  issuedAt: string;
+  dueDate: string;
+  paidAt: string | null;
+  service: { id: string; domain: string } | null;
+  order: { id: string; orderNumber: string } | null;
+  lineItemsCount: number;
+}
+
+export interface CustomerInvoiceDetail {
+  id: string;
+  invoiceNumber: string;
+  status: CustomerInvoiceStatus;
+  chargeType: CustomerChargeType;
+  billingCycle: string;
   currency: string;
-  status: InvoiceStatus;
-  paymentMethodSummary: string;
-  items: InvoiceLineItem[];
   subtotal: number;
-  taxRate: number;
+  discountAmount: number;
+  taxRatePct: number;
   taxAmount: number;
-  total: number;
-}
-
-export interface PaymentMethod {
-  id: string;
-  brand: CardBrand;
-  last4: string;
-  expMonth: number;
-  expYear: number;
-  cardholderName: string;
-  isDefault: boolean;
-}
-
-export interface BillingAddress {
-  companyName: string;
-  contactName: string;
-  email: string;
-  phone?: string;
-  vatId?: string;
-  addressLine1: string;
-  city: string;
-  postalCode: string;
-  country: string;
-}
-
-export interface Subscription {
-  id: string;
-  subscriptionId: string;
-  serviceName: string;
-  package: string;
-  billingCycle: SubscriptionBillingCycle;
   amount: number;
-  currency: string;
-  nextBillingDate: string;
-  status: SubscriptionStatus;
-  autoRenew: boolean;
-}
-
-export interface CreditTransaction {
-  id: string;
-  date: string;
-  description: string;
-  amount: number;
-  balanceAfter: number;
+  paidAmount: number;
+  outstandingBalance: number;
+  issuedAt: string;
+  dueDate: string;
+  paidAt: string | null;
+  billingPeriodStart: string | null;
+  billingPeriodEnd: string | null;
+  notes: string | null;
+  voidReason: string | null;
+  customerSnapshot: {
+    name?: string;
+    email?: string;
+  } | null;
+  customer: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  service: {
+    id: string;
+    domain: string;
+    status: string;
+    plan: { name: string } | null;
+  } | null;
+  order: {
+    id: string;
+    orderNumber: string;
+    productName: string | null;
+    billingCycle: string | null;
+  } | null;
+  lineItems: {
+    id: string;
+    description: string;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+  }[];
+  transactions: {
+    id: string;
+    transactionRef: string;
+    provider: string;
+    amount: number;
+    currency: string;
+    status: string;
+    createdAt: string;
+  }[];
+  adjustments: {
+    id: string;
+    type: string;
+    amount: number;
+    reason: string;
+    newBalance: number;
+    createdAt: string;
+  }[];
 }

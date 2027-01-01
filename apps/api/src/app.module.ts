@@ -15,6 +15,7 @@ import { ServerGroupsModule } from './server-groups/server-groups.module.js';
 import { HostingModule } from './hosting/hosting.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { CustomerProfileModule } from './customer-profile/customer-profile.module.js';
+import { CustomerBillingModule } from './customer-billing/customer-billing.module.js';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { CustomerProfileModule } from './customer-profile/customer-profile.modul
     HostingModule,
     OrdersModule,
     CustomerProfileModule,
+    CustomerBillingModule,
   ],
   controllers: [AppController],
   providers: [

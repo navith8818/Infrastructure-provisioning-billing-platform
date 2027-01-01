@@ -20,7 +20,7 @@ export default function ReviewPage() {
     const { order } = useOrder();
 
     if (!order.plan) return null;
-    
+
     const primaryDomain = order.domains[0]?.name || 'No domain selected';
     const isTrial = order.plan.trial ?? false;
     const preview = calculateOrderPreview(order);
@@ -169,16 +169,51 @@ export default function ReviewPage() {
                 </div>
             </div>
 
-                        {/* Order Total Summary Card */}
-            <div className="p-5 rounded-2xl bg-[#09090c] border border-white/5 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                    <CheckCircle2 size={16} className="text-[#F57E20]" />
-                    <span className="text-xs text-white/70">
-                        Total due today ({preview.billingCycle}):
-                    </span>
+            {/* Order Total Summary Card */}
+            {/* Order Total Summary Card */}
+            <div className="p-6 rounded-2xl bg-[#09090c] border border-white/10 space-y-2.5 text-xs">
+                <div className="flex justify-between text-white/70">
+                    <span>Hosting Plan ({preview.billingCycle})</span>
+                    <span>{formatLkr(preview.planTotal)}</span>
                 </div>
-                <div className="text-right">
-                    <span className="text-lg font-extrabold text-white">
+                {preview.domainsTotal > 0 && (
+                    <div className="flex justify-between text-white/70">
+                        <span>Domains ({order.domains.length})</span>
+                        <span>{formatLkr(preview.domainsTotal)}</span>
+                    </div>
+                )}
+                {order.selectedEmailPlan && (
+                    <div className="flex justify-between text-white/70">
+                        <span>{order.selectedEmailPlan.name}</span>
+                        <span>{formatLkr(preview.emailTotal)}</span>
+                    </div>
+                )}
+                {order.includeAutoBackup && (
+                    <div className="flex justify-between text-white/70">
+                        <span>Daily AutoBackup Suite</span>
+                        <span>{formatLkr(preview.backupTotal)}</span>
+                    </div>
+                )}
+                <div className="flex justify-between text-white/70 pt-2 border-t border-white/10">
+                    <span>Subtotal</span>
+                    <span>{formatLkr(preview.subtotal)}</span>
+                </div>
+                <div className="flex justify-between text-white/70">
+                    <span>One-Time Setup Fee</span>
+                    <span>{formatLkr(preview.setupFee)}</span>
+                </div>
+                <div className="flex justify-between text-white/70">
+                    <span>Tax ({preview.taxRatePct}%)</span>
+                    <span>{formatLkr(preview.tax)}</span>
+                </div>
+                <div className="flex items-center justify-between pt-3 border-t border-white/10">
+                    <div className="flex items-center gap-2">
+                        <CheckCircle2 size={16} className="text-[#F57E20]" />
+                        <span className="text-sm font-bold text-white">
+                            Total due today
+                        </span>
+                    </div>
+                    <span className="text-xl font-extrabold text-white">
                         {formatLkr(preview.totalDueToday)}
                     </span>
                 </div>

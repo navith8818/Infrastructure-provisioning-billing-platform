@@ -71,7 +71,7 @@ export default function BackupPage() {
                 <div className="pt-4 border-t border-white/10 flex items-baseline justify-between">
                     <div>
                         <div className="flex items-baseline gap-2">
-                            <span className="text-2xl font-extrabold text-white">LKR 0.00</span>
+                            <span className="text-2xl font-extrabold text-white">LKR 750.00</span>
                             <span className="text-xs text-white/50 font-medium">/month</span>
                         </div>
                         <span className="text-[11px] text-white/40 block mt-0.5">

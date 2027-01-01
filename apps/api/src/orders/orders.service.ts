@@ -5,7 +5,17 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CheckoutPaymentStatus, OrderStatus, ProductStatus, ProductVisibility, Prisma } from '@prisma/client';
+import {
+  CheckoutPaymentStatus,
+  InvoiceChargeType,
+  InvoiceStatus,
+  OrderStatus,
+  PaymentStatus,
+  ProductStatus,
+  ProductVisibility,
+  Prisma,
+  ServiceStatus,
+} from '@prisma/client';
 import crypto from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
@@ -406,12 +416,171 @@ export class OrdersService {
         },
       });
 
+      // --- 1. Resolve or create HostingPlan for Customer Portal ---
+      const planName = order.productName || 'Cloud Hosting Plan';
+      let hostingPlan = await tx.hostingPlan.findFirst({
+        where: { name: planName },
+      });
+
+      if (!hostingPlan) {
+        const catalogProduct = order.productSlug
+          ? await tx.hostingProduct.findUnique({
+              where: { slug: order.productSlug },
+            })
+          : null;
+
+        hostingPlan = await tx.hostingPlan.create({
+          data: {
+            name: planName,
+            whmPackage:
+              catalogProduct?.whmPackageName ||
+              order.productSlug ||
+              'salad_default',
+            monthlyPrice: catalogProduct?.priceMonthlyLkr ?? order.total,
+            diskLimitMb: 10240,
+            bwLimitMb: 102400,
+          },
+        });
+      }
+
+      // --- 2. Create HostingService (shows in Customer Portal → My Hosting) ---
+      const snapshot = (order.configSnapshot ?? {}) as {
+        domains?: Array<{ name: string }>;
+        items?: Array<{
+          label: string;
+          amount: number;
+          amountCents?: number;
+        }>;
+      };
+      const primaryDomain =
+        snapshot.domains?.[0]?.name || `${order.orderNumber.toLowerCase()}.local`;
+
+      const uniqueSuffix = crypto.randomBytes(3).toString('hex');
+      const baseUser =
+        primaryDomain
+          .replace(/[^a-z0-9]/gi, '')
+          .toLowerCase()
+          .slice(0, 8) || 'user';
+      const accountUsername = `${baseUser}${uniqueSuffix}`;
+
+      const hostingService = await tx.hostingService.create({
+        data: {
+          userId,
+          planId: hostingPlan.id,
+          domain: primaryDomain,
+          accountUsername,
+          status: ServiceStatus.ACTIVE,
+        },
+      });
+
+      // --- 3. Create PAID Invoice + Line Items (shows in Admin & Customer Billing/Invoices) ---
+      const invoiceNumber = `INV-${new Date().getFullYear()}-${crypto
+        .randomBytes(3)
+        .toString('hex')
+        .toUpperCase()}`;
+
+      const billingSnapshot = (order.billingSnapshot ?? {}) as {
+        fullName?: string;
+        email?: string;
+      };
+
+      const subtotalNum = Number(order.subtotal ?? order.total);
+      const setupFeeNum = Number(order.setupFee ?? 0);
+      const discountNum = Number(order.discountAmount ?? 0);
+      const taxNum = Number(order.taxAmount ?? 0);
+      const taxableBase = Math.max(0, subtotalNum + setupFeeNum - discountNum);
+      const taxRatePct =
+        taxableBase > 0 ? ((taxNum / taxableBase) * 100).toFixed(2) : '0.00';
+
+      const now = new Date();
+      const periodEnd = new Date(now);
+      if (order.billingCycle === 'annual') {
+        periodEnd.setFullYear(periodEnd.getFullYear() + 1);
+      } else {
+        periodEnd.setMonth(periodEnd.getMonth() + 1);
+      }
+
+      const rawItems = Array.isArray(snapshot.items) ? snapshot.items : [];
+      const lineItemsData =
+        rawItems.length > 0
+          ? rawItems.map((item, idx) => ({
+              description: item.label,
+              quantity: 1,
+              unitPrice: Number(item.amount ?? 0).toFixed(2),
+              lineTotal: Number(item.amount ?? 0).toFixed(2),
+              sortOrder: idx,
+            }))
+          : [
+              {
+                description: `${planName} (${order.billingCycle})`,
+                quantity: 1,
+                unitPrice: subtotalNum.toFixed(2),
+                lineTotal: subtotalNum.toFixed(2),
+                sortOrder: 0,
+              },
+            ];
+
+      if (setupFeeNum > 0) {
+        lineItemsData.push({
+          description: 'One-Time Setup & Provisioning Fee',
+          quantity: 1,
+          unitPrice: setupFeeNum.toFixed(2),
+          lineTotal: setupFeeNum.toFixed(2),
+          sortOrder: lineItemsData.length,
+        });
+      }
+
+      const invoice = await tx.invoice.create({
+        data: {
+          invoiceNumber,
+          customerId: userId,
+          serviceId: hostingService.id,
+          orderId: order.id,
+          chargeType: InvoiceChargeType.INITIAL,
+          billingCycle: order.billingCycle,
+          currency: order.currency,
+          subtotal: subtotalNum.toFixed(2),
+          discountAmount: discountNum.toFixed(2),
+          taxRatePct,
+          taxAmount: taxNum.toFixed(2),
+          amount: amountStr,
+          paidAmount: amountStr,
+          outstandingBalance: '0.00',
+          status: InvoiceStatus.PAID,
+          issuedAt: now,
+          dueDate: now,
+          paidAt: now,
+          billingPeriodStart: now,
+          billingPeriodEnd: periodEnd,
+          customerSnapshot: {
+            name: billingSnapshot.fullName || '',
+            email: billingSnapshot.email || '',
+          },
+          lineItems: {
+            create: lineItemsData,
+          },
+        },
+      });
+
+      // --- 4. Record PaymentTransaction for Invoice Payment History ---
+      await tx.paymentTransaction.create({
+        data: {
+          transactionRef: paymentResult.paymentRef,
+          customerId: userId,
+          invoiceId: invoice.id,
+          provider: paymentResult.provider,
+          amount: amountStr,
+          currency: order.currency,
+          status: PaymentStatus.SUCCESSFUL,
+        },
+      });
+
       const updatedOrder = await tx.order.update({
         where: { id: order.id },
         data: {
           status: OrderStatus.SIMULATED_PAID,
           isSimulated: true,
-          provisioningStatus: 'DEMO_ORDER_CREATED',
+          provisioningStatus: 'ACTIVE',
         },
         include: { payments: { orderBy: { createdAt: 'desc' } } },
       });
@@ -419,6 +588,9 @@ export class OrdersService {
       return {
         order: this.formatOrderResponse(updatedOrder),
         payment: this.formatPaymentResponse(paymentRecord),
+        hostingServiceId: hostingService.id,
+        invoiceId: invoice.id,
+        invoiceNumber: invoice.invoiceNumber,
         idempotentReplay: false,
       };
     });
