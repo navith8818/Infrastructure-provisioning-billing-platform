@@ -15,9 +15,18 @@ import { AdminProductCategoriesController } from './products/admin-product-categ
 import { AdminProductsService } from './products/admin-products.service.js';
 import { AdminBillingController } from './billing/admin-billing.controller.js';
 import { AdminBillingService } from './billing/admin-billing.service.js';
+import { MailModule } from '../mail/mail.module.js';
+import { AdminInvoicesController } from './invoices/admin-invoices.controller.js';
+import { AdminInvoicesService } from './invoices/admin-invoices.service.js';
 
 @Module({
-  imports: [PrismaModule, AuthModule, AdminAuthModule, HostingServersModule],
+  imports: [
+    PrismaModule,
+    AuthModule,
+    AdminAuthModule,
+    HostingServersModule,
+    MailModule,
+  ],
   controllers: [
     AdminController,
     StaffManagementController,
@@ -25,6 +34,7 @@ import { AdminBillingService } from './billing/admin-billing.service.js';
     AdminProductsController,
     AdminProductCategoriesController,
     AdminBillingController,
+    AdminInvoicesController,
   ],
   providers: [
     AdminService,
@@ -32,6 +42,7 @@ import { AdminBillingService } from './billing/admin-billing.service.js';
     AdminCustomersService,
     AdminProductsService,
     AdminBillingService,
+    AdminInvoicesService,
   ],
   exports: [
     AdminService,
@@ -39,6 +50,7 @@ import { AdminBillingService } from './billing/admin-billing.service.js';
     AdminCustomersService,
     AdminProductsService,
     AdminBillingService,
+    AdminInvoicesService,
   ],
 })
 export class AdminModule {}
