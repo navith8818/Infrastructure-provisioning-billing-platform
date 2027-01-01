@@ -70,9 +70,9 @@ function calculateTotals(
 // Strict state transition allowlist (prevents illegal tampering with PAID/VOID invoices)
 const ALLOWED_TRANSITIONS: Record<InvoiceStatus, InvoiceStatus[]> = {
   DRAFT: [InvoiceStatus.UNPAID, InvoiceStatus.CANCELLED, InvoiceStatus.VOID],
-  UNPAID: [InvoiceStatus.PAID, InvoiceStatus.OVERDUE, InvoiceStatus.CANCELLED, InvoiceStatus.VOID],
-  OVERDUE: [InvoiceStatus.PAID, InvoiceStatus.UNPAID, InvoiceStatus.CANCELLED, InvoiceStatus.VOID],
-  PAID: [InvoiceStatus.REFUNDED],
+  UNPAID: [InvoiceStatus.OVERDUE, InvoiceStatus.CANCELLED, InvoiceStatus.VOID],
+  OVERDUE: [InvoiceStatus.UNPAID, InvoiceStatus.CANCELLED, InvoiceStatus.VOID],
+  PAID: [],
   CANCELLED: [],
   VOID: [],
   REFUNDED: [],

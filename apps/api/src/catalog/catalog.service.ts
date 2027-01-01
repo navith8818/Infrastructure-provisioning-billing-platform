@@ -107,7 +107,7 @@ export class CatalogService {
         aliasesCount: 10,
         trialDays: 30,
         renewalPriceYearlyUsd: 11.76,
-        priceLkr: 0,
+        priceLkr: 750,
       },
     ];
   }

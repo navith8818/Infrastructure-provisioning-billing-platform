@@ -18,6 +18,8 @@ import { AdminBillingService } from './billing/admin-billing.service.js';
 import { MailModule } from '../mail/mail.module.js';
 import { AdminInvoicesController } from './invoices/admin-invoices.controller.js';
 import { AdminInvoicesService } from './invoices/admin-invoices.service.js';
+import { AdminOrdersController } from './orders/admin-orders.controller.js';
+import { AdminOrdersService } from './orders/admin-orders.service.js';
 
 @Module({
   imports: [
@@ -35,6 +37,7 @@ import { AdminInvoicesService } from './invoices/admin-invoices.service.js';
     AdminProductCategoriesController,
     AdminBillingController,
     AdminInvoicesController,
+    AdminOrdersController,
   ],
   providers: [
     AdminService,
@@ -43,6 +46,7 @@ import { AdminInvoicesService } from './invoices/admin-invoices.service.js';
     AdminProductsService,
     AdminBillingService,
     AdminInvoicesService,
+    AdminOrdersService,
   ],
   exports: [
     AdminService,
@@ -51,6 +55,7 @@ import { AdminInvoicesService } from './invoices/admin-invoices.service.js';
     AdminProductsService,
     AdminBillingService,
     AdminInvoicesService,
+    AdminOrdersService,
   ],
 })
 export class AdminModule {}

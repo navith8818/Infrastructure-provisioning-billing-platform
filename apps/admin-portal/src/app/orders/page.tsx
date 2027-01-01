@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { BillingManagementPage } from '@/components/pages/BillingManagementPage';
+import { OrdersManagementPage } from '@/components/pages/OrdersManagementPage';
 
 export default function AdminOrdersRoutePage() {
   return (
@@ -8,11 +8,11 @@ export default function AdminOrdersRoutePage() {
         <Suspense
           fallback={
             <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-xs text-gray-500">
-              Loading orders &amp; billing records...
+              Loading orders...
             </div>
           }
         >
-          <BillingManagementPage />
+          <OrdersManagementPage />
         </Suspense>
       </div>
     </div>

@@ -163,9 +163,9 @@ interface LineItemDraft {
 
 const ALLOWED_TRANSITIONS: Record<InvoiceStatus, InvoiceStatus[]> = {
   DRAFT: ['UNPAID', 'CANCELLED', 'VOID'],
-  UNPAID: ['PAID', 'OVERDUE', 'CANCELLED', 'VOID'],
-  OVERDUE: ['PAID', 'UNPAID', 'CANCELLED', 'VOID'],
-  PAID: ['REFUNDED'],
+  UNPAID: ['OVERDUE', 'CANCELLED', 'VOID'],
+  OVERDUE: ['UNPAID', 'CANCELLED', 'VOID'],
+  PAID: [],
   CANCELLED: [],
   VOID: [],
   REFUNDED: [],
