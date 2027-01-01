@@ -41,10 +41,12 @@ enum ServiceStatus {
 }
 
 enum InvoiceStatus {
+  DRAFT
   UNPAID
   PAID
   OVERDUE
   CANCELLED
+  VOID
   REFUNDED
 }
 
@@ -326,6 +328,10 @@ model Invoice {
   chargeType         InvoiceChargeType    @default(INITIAL)
   billingCycle       String               @default("monthly")
   currency           String               @default("LKR")
+  subtotal           Decimal              @default(0.00) @db.Decimal(10, 2)
+  discountAmount     Decimal              @default(0.00) @db.Decimal(10, 2)
+  taxRatePct         Decimal              @default(0.00) @db.Decimal(5, 2)
+  taxAmount          Decimal              @default(0.00) @db.Decimal(10, 2)
   amount             Decimal              @db.Decimal(10, 2)
   paidAmount         Decimal              @default(0.00) @db.Decimal(10, 2)
   outstandingBalance Decimal              @db.Decimal(10, 2)
@@ -335,9 +341,14 @@ model Invoice {
   paidAt             DateTime?
   billingPeriodStart DateTime?
   billingPeriodEnd   DateTime?
+  notes              String?              @db.VarChar(1000)
+  voidReason         String?              @db.VarChar(500)
+  lastSentAt         DateTime?
+  customerSnapshot   Json?
   customer           User                 @relation(fields: [customerId], references: [id], onDelete: Cascade)
   service            HostingService?      @relation(fields: [serviceId], references: [id], onDelete: SetNull)
   order              Order?               @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  lineItems          InvoiceLineItem[]
   transactions       PaymentTransaction[]
   adjustments        BillingAdjustment[]
   createdAt          DateTime             @default(now())
@@ -348,6 +359,20 @@ model Invoice {
   @@index([dueDate])
   @@index([serviceId])
   @@index([orderId])
+}
+
+model InvoiceLineItem {
+  id          String   @id @default(uuid())
+  invoiceId   String
+  description String   @db.VarChar(300)
+  quantity    Int      @default(1)
+  unitPrice   Decimal  @db.Decimal(10, 2)
+  lineTotal   Decimal  @db.Decimal(10, 2)
+  sortOrder   Int      @default(0)
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@index([invoiceId, sortOrder])
 }
 
 model BillingAdjustment {
